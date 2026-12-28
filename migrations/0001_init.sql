@@ -1,5 +1,4 @@
--- المخطط المرجعي لقاعدة البيانات - PostgreSQL 16+
--- الشرح في 03-data-model.md. وقت التنفيذ يتحول لأول migration.
+-- مخطط قاعدة البيانات - PostgreSQL 16+. الشرح في docs/03-data-model.md.
 -- كل الأوقات timestamptz (UTC)، وكل المبالغ بالقرش، وكل الدرجات بأعشار الدرجة (1.5 = 15).
 
 CREATE TYPE user_role          AS ENUM ('student', 'teacher', 'staff');
@@ -26,8 +25,12 @@ CREATE TABLE cohorts (
   reminder_days        smallint NOT NULL DEFAULT 7  CHECK (reminder_days >= 0),
   teacher_change_days  smallint NOT NULL DEFAULT 7  CHECK (teacher_change_days >= 0),
   share_starts_at_rank integer  NOT NULL DEFAULT 31 CHECK (share_starts_at_rank > 0),
+  qa_hours             smallint NOT NULL DEFAULT 12 CHECK (qa_hours > 0),
+  price_piastres       bigint CHECK (price_piastres > 0),   -- سعر الاشتراك الكامل
+  is_current           boolean NOT NULL DEFAULT false,      -- الدفعة اللي التسجيل مفتوح فيها
   CHECK (ends_on > starts_on)
 );
+CREATE UNIQUE INDEX one_current_cohort ON cohorts (is_current) WHERE is_current;
 
 CREATE TABLE users (
   id                   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -41,6 +44,12 @@ CREATE TABLE users (
   created_at           timestamptz NOT NULL DEFAULT now(),
   CHECK (NOT is_owner OR role = 'staff')
 );
+
+CREATE TABLE login_failures (
+  phone  text NOT NULL,
+  at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON login_failures (phone, at);
 
 -- لينك أول دخول أو تغيير كلمة السر، بيطلعه الفريق
 CREATE TABLE password_links (
@@ -97,6 +106,7 @@ CREATE TABLE enrollments (
   activated_at      timestamptz,
   activated_by      bigint REFERENCES users,
   manual_block_at   timestamptz,                  -- إيقاف يدوي من الفريق
+  consented_at      timestamptz,                  -- الموافقة على سياسة الخصوصية
   created_at        timestamptz NOT NULL DEFAULT now(),
   UNIQUE (student_id, cohort_id),
   CHECK (status <> 'active' OR activated_at IS NOT NULL)
@@ -156,6 +166,7 @@ CREATE TABLE primary_teachers (
   starts_at      timestamptz NOT NULL DEFAULT now(),
   ends_at        timestamptz,
   created_by     bigint NOT NULL REFERENCES users,
+  changed_by     bigint REFERENCES users,          -- مين اللي نقل الطالب من المدرس ده
   CHECK (ends_at IS NULL OR ends_at >= starts_at)
 );
 CREATE UNIQUE INDEX primary_teacher_current ON primary_teachers (enrollment_id, subject_id) WHERE ends_at IS NULL;
@@ -256,6 +267,7 @@ CREATE TABLE question_imports (
   id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   file_name    text NOT NULL,
   storage_key  text NOT NULL,
+  images_key   text,                              -- ملف الـZIP لو فيه صور
   report       jsonb NOT NULL,                    -- عدد الصفوف والأخطاء
   committed_at timestamptz,
   uploaded_by  bigint NOT NULL REFERENCES users,
@@ -311,6 +323,18 @@ CREATE CONSTRAINT TRIGGER questions_complete AFTER INSERT ON questions
 
 -- ===== الامتحانات =====
 
+-- إعدادات كل نوع، بتتغير من لوحة التحكم وبتتطبق على الامتحانات الجديدة
+CREATE TABLE exam_rules (
+  kind              exam_kind PRIMARY KEY,
+  question_count    smallint NOT NULL CHECK (question_count > 0),
+  duration_seconds  integer NOT NULL CHECK (duration_seconds > 0),
+  max_attempts      smallint NOT NULL CHECK (max_attempts IN (1, 2))
+);
+INSERT INTO exam_rules VALUES
+  ('simple', 10, 1020, 2), ('hard', 20, 2040, 2), ('cumulative', 20, 2040, 2),
+  ('daily_review', 10, 1020, 2), ('chapter', 40, 4020, 2), ('subject', 40, 4020, 2),
+  ('full', 60, 6000, 1);
+
 CREATE TABLE exams (
   id                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   cohort_id         bigint NOT NULL REFERENCES cohorts,
@@ -324,6 +348,7 @@ CREATE TABLE exams (
   question_count    smallint NOT NULL CHECK (question_count > 0),
   duration_seconds  integer NOT NULL CHECK (duration_seconds > 0),
   max_attempts      smallint NOT NULL CHECK (max_attempts IN (1, 2)),
+  published_at      timestamptz DEFAULT now(),    -- NULL = مسودة، للشامل قبل مراجعة النموذج
   CHECK (closes_at IS NULL OR closes_at > opens_at),
   CHECK ((kind IN ('simple', 'hard', 'cumulative')) = (lesson_id IS NOT NULL)),
   CHECK ((kind = 'chapter') = (chapter_id IS NOT NULL)),
@@ -352,6 +377,7 @@ CREATE TABLE attempts (
   started_at     timestamptz NOT NULL DEFAULT now(),
   deadline_at    timestamptz NOT NULL,
   finished_at    timestamptz,
+  declined_retry_at timestamptz,                  -- الطالب اتنازل عن المحاولة التانية
   correct_count  smallint,
   wrong_count    smallint,
   blank_count    smallint,

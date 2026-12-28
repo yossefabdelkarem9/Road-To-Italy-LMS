@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Alexandria Variable', 'IBM Plex Sans Arabic', sans-serif;
+  --font-body: 'IBM Plex Sans Arabic', 'IBM Plex Sans', sans-serif;
+  --font-question: 'IBM Plex Sans', 'IBM Plex Sans Arabic', sans-serif;
+  --color-ink: #14231c;
+  --color-soft: #52645b;
+  --color-pine: #0f5a3c;
+  --color-pine-deep: #0a3828;
+  --color-leaf: #e3efe8;
+  --color-mist: #f2f6f4;
+  --color-line: #d5dfd9;
+  --color-rosso: #bf2f1f;
+  --color-blush: #fbe9e6;
+  --color-ochre: #855900;
+  --color-sand: #fbf1d9;
+}
+
+@layer base {
+  html { color-scheme: light; scroll-padding-top: 5rem; }
+  body { @apply bg-mist text-ink font-body text-base leading-relaxed; }
+  h1, h2, h3 { @apply font-display text-balance; }
+  h1 { @apply text-2xl font-semibold leading-snug sm:text-3xl; }
+  h2 { @apply text-lg font-semibold; }
+  h3 { @apply text-base font-semibold; }
+  a { @apply underline-offset-4; }
+  button, summary, label:has(input) { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid var(--color-pine); outline-offset: 2px; }
+  input, select, textarea, button { font: inherit; }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-pine px-4 py-2 font-medium text-white no-underline transition-colors hover:bg-pine-deep disabled:opacity-55; }
+  .btn-line { @apply border-line bg-white text-pine hover:bg-leaf; }
+  .btn-red { @apply bg-rosso hover:bg-[#9c2417]; }
+  .btn-sm { @apply min-h-9 px-3 py-1 text-sm; }
+  .card { @apply rounded-xl border border-line bg-white p-4 sm:p-5; }
+  .field { @apply grid min-w-0 content-start gap-1 text-sm font-medium; }
+  .input { @apply min-h-11 w-full min-w-0 rounded-lg border border-[#a9bab0] bg-white px-3 py-2 text-base font-normal text-ink; }
+  .link { @apply font-medium text-pine underline; }
+  .tag { @apply inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium; }
+  .tbl { @apply w-full border-collapse text-sm; }
+  .tbl th { @apply whitespace-nowrap border-b border-line px-3 py-2 text-start font-medium text-soft; }
+  .tbl td { @apply border-b border-line px-3 py-2.5 align-top; }
+  .tbl tr:last-child td { border-bottom: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .question { @apply font-question text-start; direction: ltr; overflow-wrap: anywhere; }
+  .question .katex-display { overflow-x: auto; }
+  .question .katex { font-size: 1.1em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
