@@ -1,8 +1,0 @@
-# قاعدة بيانات للتطوير على جهازك. ملفات النشر بتيجي في مرحلة لوحدها.
-services:
-  db:
-    image: postgres:16
-    environment: { POSTGRES_USER: imat, POSTGRES_PASSWORD: imat, POSTGRES_DB: imat }
-    ports: ["127.0.0.1:5432:5432"]
-    volumes: ["db:/var/lib/postgresql/data"]
-volumes: { db: {} }

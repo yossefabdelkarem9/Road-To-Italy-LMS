@@ -2,8 +2,9 @@ import type { NextConfig } from 'next'
 
 const config: NextConfig = {
   serverExternalPackages: ['@node-rs/argon2', 'postgres'],
-  experimental: { serverActions: { bodySizeLimit: '60mb' } },
+  experimental: { agentUpgrade: false, serverActions: { bodySizeLimit: '60mb' } },
   poweredByHeader: false,
+  agentRules: false,
   async headers() {
     return [{
       source: '/:path*',

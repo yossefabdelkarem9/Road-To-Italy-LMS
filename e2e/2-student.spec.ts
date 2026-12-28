@@ -201,8 +201,9 @@ test('اللايف: بيتعرض، والحضور بيتسجل', async ({ browse
 
 test('حد الجهازين: التالت مرفوض، ولما الفريق يمسح جهاز بيدخل', async ({ browser }) => {
   const open = async () => { const c = await browser.newContext(); const p = await c.newPage(); await signIn(p, WHO.youssef); return p }
-  const [a, b] = [await open(), await open()]
-  for (const p of [a, b]) await expect(p.getByRole('heading', { name: 'أهلًا يوسف' })).toBeVisible()
+  const inside = async () => { const p = await open(); await expect(p.getByRole('heading', { name: 'أهلًا يوسف' })).toBeVisible(); return p }
+  const a = await inside()
+  await inside()
   const c = await open()
   await expect(c.getByText('حسابك شغال على جهازين بالفعل')).toBeVisible()
   const staff = await as(browser, WHO.staff)
