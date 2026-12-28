@@ -1,0 +1,18 @@
+# قاعدة بيانات للتطوير على جهازك بس. إعدادات السيرفر الحقيقي بتتعمل في مرحلة النشر
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: imat
+      POSTGRES_PASSWORD: imat
+      POSTGRES_DB: imat
+    ports: ['127.0.0.1:5432:5432']
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./scripts/test-db.sql:/docker-entrypoint-initdb.d/test-db.sql:ro
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U imat
+      interval: 2s
+      retries: 30
+volumes:
+  db:
