@@ -1,6 +1,6 @@
 import { changeTeacherAction } from '@/app/actions/student'
 import { ActionForm } from '@/components/action-form'
-import { Fold, Page, Section, Select, Table, Tag } from '@/components/ui'
+import { Empty, Fold, Page, Section, Select, Tag } from '@/components/ui'
 import { date, dateTime, egp } from '@/lib/format'
 import { studentContext } from '@/lib/student'
 import { listDevices } from '@/modules/auth'
@@ -14,7 +14,7 @@ export default async function Account() {
   return (
     <Page title="حسابي" sub={<>{user.full_name} · <bdi dir="ltr" className="num">{user.phone}</bdi></>}>
       <Section title="الدفعات" note={`اشتراكك شغال لحد يوم امتحان IMAT، ${date(cohort.ends_on)}`}>
-        <Table head={['الدفعة', 'المبلغ', 'الميعاد', 'الحالة']} empty="هتظهر بعد تفعيل حسابك.">{inst.map((i) => <tr key={i.id}><td>{i.number === 1 ? 'الأولى' : 'التانية'}</td><td className="num whitespace-nowrap">{egp(i.amount_piastres)}</td><td className="whitespace-nowrap">{date(i.due_on)}</td><td>{i.paid >= i.amount_piastres ? <Tag tone="green">اتدفعت</Tag> : <Tag tone={i.late ? 'red' : 'amber'}>باقي {egp(i.amount_piastres - i.paid)}</Tag>}</td></tr>)}</Table>
+        {inst.length === 0 ? <Empty>هتظهر بعد تفعيل حسابك.</Empty> : <ul className="divide-y divide-line">{inst.map((i) => <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><span><b className="font-medium">الدفعة {i.number === 1 ? 'الأولى' : 'التانية'}</b> <span className="num">{egp(i.amount_piastres)}</span><br /><span className="text-sm text-soft">ميعادها {date(i.due_on)}</span></span>{i.paid >= i.amount_piastres ? <Tag tone="green">اتدفعت</Tag> : <Tag tone={i.late ? 'red' : 'amber'}>باقي {egp(i.amount_piastres - i.paid)}</Tag>}</li>)}</ul>}
         <p className="text-sm text-soft">الدفع بتحويل بنكي أو إنستاباي، وابعت الإيصال للفريق.</p>
       </Section>
       <Section title="مدرسينك" note={window.ok && e.access === 'open' ? `تقدر تغيّر مدرس كل مادة مرة واحدة لحد ${date(window.until)}` : 'لو محتاج تغيّر مدرس، كلم الفريق.'}>

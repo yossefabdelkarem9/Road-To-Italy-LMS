@@ -27,7 +27,7 @@ export default async function Register() {
           <Input label="رقم الواتساب" hint="بيوصله تقرير كل أسبوع" name="parent_phone" type="tel" dir="ltr" required />
         </fieldset>
         <fieldset className="grid gap-5"><legend className="font-display text-lg font-semibold">مدرسك الأساسي</legend>
-          <p className="-mt-2 text-sm text-soft">بيرد على أسئلتك ويتابع درجاتك. هتشوف حصص المدرسين الاتنين في كل الأحوال، وتقدر تغيّره مرة واحدة في أول أسبوع.</p>
+          <p className="text-sm text-soft">بيرد على أسئلتك ويتابع درجاتك. هتشوف حصص المدرسين الاتنين في كل الأحوال، وتقدر تغيّره مرة واحدة في أول أسبوع.</p>
           {subjects.map((s) => (
             <div key={s.id} role="radiogroup" aria-label={s.name_ar} className="grid gap-2">
               <span className="font-medium">{s.name_ar}</span>

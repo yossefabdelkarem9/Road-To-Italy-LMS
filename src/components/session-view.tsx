@@ -7,7 +7,7 @@ import { QA } from './qa'
 
 export async function SessionView({ s, user }: { s: Session; user: User }) {
   const questions = await sessionQuestions(s.id, user)
-  const note = 'grid aspect-video place-content-center rounded-xl border border-line bg-white p-6 text-center'
+  const note = 'grid min-h-44 place-content-center rounded-xl border border-line bg-white p-6 text-center'
   return <>
     {s.recording_status !== 'ready' && <LiveWatch id={s.id} status={s.status} recording={s.recording_status} />}
     {s.status === 'live' && s.youtube_id ? <iframe title={`لايف ${s.lesson}`} className="aspect-video w-full rounded-xl bg-pine-deep" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen

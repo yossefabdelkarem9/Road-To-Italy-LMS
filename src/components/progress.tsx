@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { dateTime, percent } from '@/lib/format'
 import { KIND_AR } from '@/modules/exams/catalog'
 import type { ScoreRow } from '@/modules/reports'
-import { Bar, Empty, Score, Table } from './ui'
+import { Bar, Empty, Score } from './ui'
 
 export function Accuracy({ rows }: { rows: { subject_id: number; subject: string; correct: number; total: number }[] }) {
   if (!rows.length) return <Empty>هتظهر بعد أول امتحان.</Empty>
@@ -17,7 +17,11 @@ export function Weak({ rows, link }: { rows: { lesson_id: number; subject: strin
 /** المحاولتين جنب بعض لكل امتحان */
 export function Scores({ rows, link }: { rows: ScoreRow[]; link?: boolean }) {
   const exams = [...Map.groupBy(rows, (r) => r.exam_id).values()]
-  return <Table head={['الامتحان', 'المحاولة الأولى', 'التانية', 'امتى']} empty="لسه مفيش امتحانات.">{exams.map((list) => {
-    const e = list[0]; const cell = (n: number) => { const a = list.find((x) => x.number === n); return a ? <span className="grid justify-items-start gap-1"><Score value={a.score} max={a.max} />{link && <Link className="link" href={`/attempts/${a.attempt_id}/result`}>المراجعة</Link>}</span> : '-' }
-    return <tr key={e.exam_id}><td><b className="font-medium">{e.title}</b><br /><span className="text-soft">{KIND_AR[e.kind]}{e.subject ? ` · ${e.subject}` : ''}</span></td><td>{cell(1)}</td><td>{cell(2)}</td><td className="whitespace-nowrap">{dateTime(e.finished_at)}</td></tr> })}</Table>
+  if (!exams.length) return <Empty>لسه مفيش امتحانات.</Empty>
+  return <ul className="divide-y divide-line">{exams.map((list) => {
+    const e = list[0]
+    return <li key={e.exam_id} className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+      <span><b className="font-medium">{e.title}</b><br /><span className="text-sm text-soft">{KIND_AR[e.kind]}{e.subject ? ` · ${e.subject}` : ''} · {dateTime(e.finished_at)}</span></span>
+      <span className="grid gap-1.5">{[1, 2].map((n) => { const a = list.find((x) => x.number === n); return a && <span key={n} className="flex flex-wrap items-center gap-x-3 text-sm"><span className="w-12 text-soft">{n === 1 ? 'الأولى' : 'التانية'}</span><Score value={a.score} max={a.max} />{link && <Link className="link" href={`/attempts/${a.attempt_id}/result`}>المراجعة</Link>}</span> })}</span></li>
+  })}</ul>
 }

@@ -1,0 +1,97 @@
+import { expect, test } from '@playwright/test'
+import { as, db, DESKTOP, noOverflow, PHONE, shot, signIn, WHO } from './helpers'
+
+const id = async (q: string) => (await db.unsafe(q))[0].id as number
+const PAGES = async (): Promise<Record<string, [string, string][]>> => {
+  const lesson = await id(`SELECT id FROM lessons WHERE code = 'BIO-01-01'`)
+  const rec = await id(`SELECT id FROM class_sessions WHERE recording_status = 'ready' ORDER BY id LIMIT 1`)
+  const live = await id(`SELECT id FROM class_sessions WHERE status = 'live'`)
+  const soon = await id(`SELECT id FROM class_sessions WHERE status = 'scheduled' ORDER BY id LIMIT 1`)
+  const ahmed = await id(`SELECT id FROM users WHERE full_name = 'أحمد محمد'`)
+  const result = await id(`SELECT id FROM attempts WHERE student_id = ${ahmed} AND number = 2 LIMIT 1`)
+  return {
+    ahmed: [['home', '/'], ['subjects', '/subjects'], ['subject', '/subjects/BIO'], ['lesson', `/lessons/${lesson}`], ['session-recorded', `/sessions/${rec}`], ['session-live', `/sessions/${live}`], ['session-soon', `/sessions/${soon}`],
+      ['exams', '/exams'], ['progress', '/progress'], ['account', '/account'], ['result', `/attempts/${result}/result`], ['notifications', '/notifications']],
+    mona: [['home', '/teacher'], ['sessions', '/teacher/sessions'], ['session', `/teacher/sessions/${rec}`], ['students', '/teacher/students'], ['student', `/teacher/students/${ahmed}`], ['hard', '/teacher/hard-questions'], ['times', '/teacher/response-times'],
+      ['question', `/teacher/questions/${await id('SELECT id FROM qa_questions ORDER BY id LIMIT 1')}`], ['notifications', '/notifications']],
+    owner: [['home', '/staff'], ['students', '/staff/students'], ['student', `/staff/students/${ahmed}`], ['pending', `/staff/students/${await id(`SELECT id FROM users WHERE full_name = 'حبيبة وليد'`)}`], ['sessions', '/staff/sessions'], ['session-live', `/staff/sessions/${live}`], ['session-ended', `/staff/sessions/${rec}`], ['session-soon', `/staff/sessions/${soon}`],
+      ['curriculum', '/staff/curriculum'], ['subject', `/staff/curriculum/${await id(`SELECT id FROM subjects WHERE code = 'BIO'`)}`], ['questions', '/staff/questions'], ['question', `/staff/questions/${await id('SELECT id FROM questions ORDER BY id LIMIT 1')}`], ['import', '/staff/questions/import'],
+      ['exams', '/staff/exams'], ['exam-full', `/staff/exams/${await id(`SELECT id FROM exams WHERE title = 'الشامل 1'`)}`], ['exam-draft', `/staff/exams/${await id(`SELECT id FROM exams WHERE title = 'الشامل 2'`)}`], ['reports', '/staff/reports'], ['parents', '/staff/parents'], ['statements', '/staff/statements'], ['team', '/staff/team'], ['settings', '/staff/settings'], ['notifications', '/notifications']],
+  }
+}
+
+for (const who of ['ahmed', 'mona', 'owner'] as const)
+  for (const [size, viewport] of [['mobile', PHONE], ['desktop', DESKTOP]] as const)
+    test(`كل صفحات ${who} بتفتح سليمة (${size})`, async ({ browser }) => {
+      const page = await as(browser, WHO[who], viewport)
+      const problems: string[] = []
+      page.on('pageerror', (e) => problems.push(`${page.url()} ${e.message}`))
+      // مشغل يوتيوب مالوش نت هنا، فأخطاؤه مش محسوبة
+      page.on('console', (m) => { if (m.type() === 'error' && !/youtube|ERR_|Failed to load resource/.test(m.text())) problems.push(`${page.url()} ${m.text()}`) })
+      page.on('response', (r) => { if (r.url().includes('localhost') && r.status() >= 400) problems.push(`${r.status()} ${r.url()}`) })
+      for (const [name, path] of (await PAGES())[who]) {
+        await page.goto(path)
+        await expect(page).toHaveURL(new RegExp(path.replace(/[?]/g, '\\?') + '$'))
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await noOverflow(page)
+        await shot(page, `${who}-${name}-${size}`)
+      }
+      expect(problems).toEqual([])
+    })
+
+test('من غير دخول: كل حاجة بترجع لصفحة الدخول', async ({ page }) => {
+  for (const p of ['/', '/subjects', '/teacher', '/staff', '/staff/students', '/notifications', '/attempts/1']) {
+    await page.goto(p)
+    await expect(page).toHaveURL(/\/login$/)
+  }
+  for (const p of ['/api/files/1', '/api/attempts/1']) expect((await page.request.get(p)).status()).toBe(401)
+  expect((await page.request.get('/api/images/images/x.png')).status()).toBe(404)
+  await page.setViewportSize(PHONE)
+  for (const [n, p] of [['login', '/login'], ['register', '/register']]) { await page.goto(p); await noOverflow(page); await shot(page, `${n}-mobile`) }
+  await page.setViewportSize(DESKTOP)
+  await page.goto('/login'); await shot(page, 'login-desktop')
+})
+
+test('كل دور ممنوع من صفحات غيره', async ({ browser }) => {
+  const student = await as(browser, WHO.ahmed)
+  const teacher = await as(browser, WHO.mona)
+  for (const p of ['/staff', '/staff/students', '/staff/settings', '/teacher']) { await student.goto(p); await expect(student).toHaveURL(/:\d+\/$/) }
+  for (const p of ['/staff', '/staff/team', '/']) { await teacher.goto(p); await expect(teacher).toHaveURL(/\/teacher$/) }
+  // إجابات طالب تاني، ونتيجته، وملفات الفريق
+  const [other] = await db`SELECT a.id FROM attempts a JOIN users u ON u.id = a.student_id WHERE u.full_name = 'مريم خالد' LIMIT 1`
+  expect((await student.request.get(`/api/attempts/${other.id}`)).status()).toBe(404)
+  expect((await student.goto(`/attempts/${other.id}/result`))!.status()).toBe(404)
+  await student.goto('/')
+  expect((await student.request.get('/api/staff/statements/1')).status()).toBe(404)
+  const template = await student.request.get('/api/staff/template', { maxRedirects: 0 })
+  expect(template.status()).toBe(307)
+  // مدرس الكيميا مش بيشوف حصص الأحياء ولا طلبتها
+  const hany = await as(browser, WHO.hany)
+  const [bio] = await db`SELECT id FROM class_sessions WHERE lesson_id = (SELECT id FROM lessons WHERE code = 'BIO-01-01') LIMIT 1`
+  expect((await hany.goto(`/teacher/sessions/${bio.id}`))!.status()).toBe(404)
+  // POST من موقع تاني مرفوض
+  const res = await student.request.post(`/api/sessions/${bio.id}/heartbeat`, { headers: { origin: 'https://evil.example' } })
+  expect(res.status()).toBe(404)
+})
+
+test('الحساب المقفول بيشوف السبب بس', async ({ browser }) => {
+  for (const [who, title] of [['habiba', 'حسابك مستني التفعيل'], ['ziad', 'حسابك واقف لحد ما الدفعة تتسجل'], ['farida', 'حسابك موقوف']] as const) {
+    const page = await as(browser, WHO[who], PHONE)
+    for (const p of ['/', '/subjects', '/exams', '/progress']) { await page.goto(p); await expect(page).toHaveURL(/\/waiting$/) }
+    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await shot(page, `waiting-${who}`)
+    const [e] = await db`SELECT id FROM exams WHERE kind = 'simple' LIMIT 1`
+    expect((await page.request.post(`/api/exams/${e.id}/attempts`)).status()).toBe(403)
+    const [f] = await db`SELECT id FROM study_files LIMIT 1`
+    expect((await page.request.get(`/api/files/${f.id}`)).status()).toBe(403)
+  }
+})
+
+test('كلمة سر غلط، وبعد 5 مرات بيقف', async ({ page }) => {
+  for (let i = 0; i < 5; i++) { await signIn(page, WHO.omar, 'wrong-pass'); await expect(page.getByText('رقم الموبايل أو كلمة السر غلط.')).toBeVisible() }
+  // الرقم بيفضل مكتوب بعد الخطأ
+  await expect(page.getByLabel('رقم الموبايل')).toHaveValue(WHO.omar)
+  await signIn(page, WHO.omar)
+  await expect(page.getByText('محاولات كتير غلط')).toBeVisible()
+  await db`DELETE FROM login_failures`
+})

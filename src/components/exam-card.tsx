@@ -11,7 +11,7 @@ export function ExamCard({ e }: { e: E }) {
   const s = cardState(e)
   const open = e.attempts.find((a) => !a.done)
   return (
-    <li className="card grid gap-3">
+    <li className="card grid content-start gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h3>{e.title}</h3><p className="text-sm text-soft">{KIND_AR[e.kind]}{e.subject ? ` · ${e.subject}` : ''} · {count(e.question_count, 'سؤال', 'سؤالين', 'أسئلة')} · {duration(e.duration_seconds)}</p></div>
         {s === 'running' ? <Tag tone="red">شغال دلوقتي</Tag> : s === 'soon' ? <Tag tone="amber">قريب</Tag> : s === 'missed' ? <Tag>فاتك</Tag> : s === 'done' ? <Tag tone="green">خلص</Tag> : null}

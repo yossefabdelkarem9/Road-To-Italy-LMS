@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useEffect, useRef } from 'react'
 
 export type Item = { href: string; label: string; match?: string[]; badge?: number }
 const active = (path: string, i: Item, root: string) => i.href === root ? path === root || !!i.match?.some((m) => path.startsWith(m)) : path.startsWith(i.href) || !!i.match?.some((m) => path.startsWith(m))
@@ -24,8 +25,11 @@ export function StudentNav({ items }: { items: Item[] }) {
 /** المدرس والفريق: عمود جانبي، وعلى الموبايل شريط بيتحرك */
 export function SideNav({ items, root }: { items: Item[]; root: string }) {
   const path = usePathname()
+  const nav = useRef<HTMLElement>(null)
+  // على الموبايل: الصفحة الحالية تبقى ظاهرة في الشريط
+  useEffect(() => { nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [path])
   return (
-    <nav aria-label="الصفحات" className="overflow-x-auto md:overflow-visible">
+    <nav ref={nav} aria-label="الصفحات" className="overflow-x-auto md:overflow-visible">
       <ul className="flex gap-1 p-2 md:grid md:p-0">
         {items.map((i) => {
           const on = active(path, i, root)

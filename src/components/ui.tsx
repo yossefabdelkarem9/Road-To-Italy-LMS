@@ -44,8 +44,8 @@ export function Score({ value, max }: { value: number; max: number }) {
   return <span className="num whitespace-nowrap"><b className="font-semibold">{score(value)}</b> من {max / 10} <Tag tone={p >= 70 ? 'green' : 'red'}>{p}%</Tag></span>
 }
 
-export const Bar = ({ value, label }: { value: number; label: string }) => (
-  <div role="img" aria-label={`${label}: ${value}%`} className="h-2.5 overflow-hidden rounded-full bg-line"><div className={`h-full rounded-full ${value >= 70 ? 'bg-pine' : 'bg-rosso'}`} style={{ width: `${value}%` }} /></div>
+export const Bar = ({ value, label, good = value >= 70 }: { value: number; label: string; good?: boolean }) => (
+  <div role="img" aria-label={`${label}: ${value}%`} className="h-2.5 overflow-hidden rounded-full bg-line"><div className={`h-full rounded-full ${good ? 'bg-pine' : 'bg-rosso'}`} style={{ width: `${value}%` }} /></div>
 )
 
 export const Html = ({ html, className = '' }: { html: string; className?: string }) => <div className={`question ${className}`} dangerouslySetInnerHTML={{ __html: html }} />

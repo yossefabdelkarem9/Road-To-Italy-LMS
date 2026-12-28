@@ -14,7 +14,7 @@ import type { Exam } from '@/modules/exams/catalog'
 import { lessonStates, steps, type ExamProgress, type Step } from '@/modules/exams/journey'
 import { lessonSessions } from '@/modules/sessions'
 
-const TITLE: Record<Step['key'], string> = { session: 'الحصة', simple: 'الامتحان البسيط', file: 'ملف المذاكرة', hard: 'الامتحان الصعب', cumulative: 'التراكمي على اللي فات' }
+const TITLE: Record<Step['key'], string> = { session: 'الحصة', simple: 'الامتحان البسيط', file: 'ملف المذاكرة', hard: 'الامتحان الصعب', cumulative: 'التراكمي: الدرس واللي قبله' }
 
 export default async function Lesson({ params }: PageProps<'/lessons/[id]'>) {
   const { user, cohort } = await openStudent()

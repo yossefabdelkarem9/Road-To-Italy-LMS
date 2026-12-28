@@ -2,7 +2,7 @@ import { Brand } from '@/components/ui'
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[22rem_1fr]">
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-rows-1 lg:grid-cols-[22rem_1fr]">
       <aside className="flex flex-col justify-between gap-10 bg-pine-deep px-6 py-5 text-white lg:py-10">
         <Brand href="/login" light />
         <ol className="hidden gap-0 lg:grid" aria-hidden>
