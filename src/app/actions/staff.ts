@@ -7,6 +7,7 @@ import { fromForm, save, sniff } from '@/lib/storage'
 import { audit } from '@/modules/audit'
 import { createPasswordLink, revokeDevice, type User } from '@/modules/auth'
 import * as Bank from '@/modules/bank'
+import * as Chat from '@/modules/chat'
 import * as C from '@/modules/curriculum'
 import * as E from '@/modules/enrollment'
 import * as X from '@/modules/exams/attempts'
@@ -178,3 +179,4 @@ export async function examRuleAction(_: ActionState, form: FormData): A {
     return 'Saved. It applies to new exams'
   })
 }
+export async function unmuteAction(_: ActionState, form: FormData): A { return staff(form, (f, u) => Chat.unmute(f.id('cohort'), f.id('user'), u.id)) }

@@ -4,7 +4,7 @@ import postgres from 'postgres'
 import { DB, STATES } from './env'
 
 export const db = postgres(DB, { max: 2, types: { bigint: { to: 20, from: [20], parse: Number, serialize: String } } })
-export const WHO = { owner: '01000000001', staff: '01000000002', mona: '01000000011', karim: '01000000012', hany: '01000000013', ahmed: '01000000051', mariam: '01000000052', youssef: '01000000053', salma: '01000000054', omar: '01000000055', habiba: '01000000056', ziad: '01000000057', farida: '01000000058' }
+export const WHO = { owner: '01000000001', staff: '01000000002', mona: '01000000011', karim: '01000000012', hany: '01000000013', galal: '01000000017', ahmed: '01000000051', mariam: '01000000052', youssef: '01000000053', salma: '01000000054', omar: '01000000055', habiba: '01000000056', ziad: '01000000057', farida: '01000000058' }
 export const PASSWORD = 'imat1234'
 export const PHONE = { width: 360, height: 740 }
 export const DESKTOP = { width: 1280, height: 860 }

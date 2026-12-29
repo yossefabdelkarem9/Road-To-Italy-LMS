@@ -10,7 +10,7 @@ export function QuestionItem({ q, viewer }: { q: Question; viewer: User }) {
   const staff = viewer.role === 'staff'
   const canReply = staff || (viewer.role === 'teacher' && q.assigned_teacher_id === viewer.id)
   return (
-    <li id={`q${q.id}`} className="card grid gap-3 target:border-azure">
+    <li id={`q${q.id}`} className="grid scroll-mt-4 gap-3 rounded-lg border border-line bg-surface p-4 target:border-azure">
       <div className="flex flex-wrap items-center gap-2 text-sm text-soft"><b className="font-medium text-ink">{q.student}</b><time>{dateTime(q.asked_at)}</time>
         {q.hidden && <Tag>Hidden</Tag>}{!q.first_reply_at && (viewer.role === 'student' ? q.replies.length === 0 && <Tag tone="amber">Waiting for {q.teacher}</Tag> : <Tag tone={q.is_late ? 'red' : 'amber'}>{q.is_late ? `Late since ${dateTime(q.due_at)}` : `Reply due ${dateTime(q.due_at)}`}</Tag>)}</div>
       {q.body && <p className="whitespace-pre-wrap" dir="auto">{q.body}</p>}{q.image_key && <Img k={q.image_key} />}
@@ -28,8 +28,8 @@ export function QuestionItem({ q, viewer }: { q: Question; viewer: User }) {
 
 export function QA({ sessionId, questions, viewer }: { sessionId: number; questions: Question[]; viewer: User }) {
   return (
-    <section className="grid gap-4"><h2 className="!text-xl">Student questions</h2>
-      {viewer.role === 'student' && <div className="card"><ActionForm action={askAction} submit="Send question" hidden={{ session: sessionId }} reset>
+    <section aria-label="Student questions" className="grid gap-4 p-4">
+      {viewer.role === 'student' && <div className="border-b border-line pb-4"><ActionForm action={askAction} submit="Send question" button="btn btn-sm" hidden={{ session: sessionId }} reset>
         <Area label="Your question" name="body" rows={3} dir="auto" hint="It goes to your main teacher, and every student sees the reply without your name" /><Input label="Image (optional)" name="image" type="file" accept="image/png,image/jpeg,image/webp" /></ActionForm></div>}
       {questions.length === 0 ? <Empty>No questions on this class yet.</Empty> : <ul className="grid gap-3">{questions.map((q) => <QuestionItem key={q.id} q={q} viewer={viewer} />)}</ul>}
     </section>

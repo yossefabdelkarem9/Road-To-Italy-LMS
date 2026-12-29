@@ -40,3 +40,9 @@ export function duration(seconds: number) {
 
 /** count(3, 'question', 'questions') */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** 754 ← 12:34 */
+export function clock(seconds: number) {
+  const h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = String(seconds % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}

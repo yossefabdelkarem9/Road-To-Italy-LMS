@@ -10,7 +10,7 @@ import { notify, notifyStaff } from './notifications'
 export type Session = {
   id: number; cohort_id: number; subject_id: number; lesson_id: number; teacher_id: number
   status: 'scheduled' | 'live' | 'ended' | 'cancelled'; scheduled_start: Date; scheduled_end: Date
-  started_at: Date | null; ended_at: Date | null; youtube_id: string | null; youtube_removed_at: Date | null
+  started_at: Date | null; ended_at: Date | null; chat_on: boolean; youtube_id: string | null; youtube_removed_at: Date | null
   vdocipher_id: string | null; recording_status: 'none' | 'processing' | 'ready' | 'failed'
   lesson: string; lesson_code: string; subject: string; subject_code: string; teacher: string
 }

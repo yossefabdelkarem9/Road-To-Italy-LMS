@@ -106,9 +106,9 @@ test('a class from start to finish: schedule, live, end, exam, recording, and Yo
   await expect(ahmed.locator('iframe')).toHaveAttribute('src', /abcdefghijk/)
   await db`UPDATE class_sessions SET started_at = now() - interval '1 minute' WHERE id = ${id}`
   await staff.getByRole('button', { name: 'End class' }).click()
-  await expect(staff.getByRole('heading', { name: 'Sign up' })).toBeVisible()
+  await expect(staff.getByRole('heading', { name: 'Recording' })).toBeVisible()
   // صفحة الطالب بتتحدث لوحدها مع النبضة، من غير ما يعمل reload
-  await expect(ahmed.getByText('The class has ended')).toBeVisible({ timeout: 35_000 })
+  await expect(ahmed.getByText('The class has ended', { exact: true })).toBeVisible({ timeout: 35_000 })
   await ahmed.goto(`/lessons/${l.id}`)
   await expect(ahmed.getByRole('button', { name: 'Start exam' })).toBeVisible()
   await staff.getByLabel('Video ID').fill('vdo-demo-0001')

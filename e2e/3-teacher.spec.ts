@@ -26,6 +26,7 @@ test('another teacher sees the question but cannot answer it', async ({ browser 
   await expect(karim.getByText('You have replied to every question.')).toBeVisible()
   const [s] = await db`SELECT session_id AS id FROM qa_questions LIMIT 1`
   await karim.goto(`/teacher/sessions/${s.id}`)
+  await karim.getByRole('tab', { name: /Q&A/ }).click()
   await expect(karim.getByText('smooth ER')).toBeVisible()
   await expect(karim.getByRole('button', { name: 'Send reply' })).toHaveCount(0)
   // طالبة مش من طلبته
@@ -37,6 +38,7 @@ test('the team hides a question and students stop seeing it', async ({ browser }
   const staff = await as(browser, WHO.staff)
   const [q] = await db`SELECT id, session_id FROM qa_questions ORDER BY id LIMIT 1`
   await staff.goto(`/staff/sessions/${q.session_id}`)
+  await staff.getByRole('tab', { name: /Q&A/ }).click()
   const item = staff.locator(`#q${q.id}`)
   await item.getByText('Hide question').click()
   await item.getByLabel('Reason').last().fill('Duplicate')
@@ -44,6 +46,7 @@ test('the team hides a question and students stop seeing it', async ({ browser }
   await expect(item.getByText('Hidden', { exact: true })).toBeVisible()
   const mariam = await as(browser, WHO.mariam)
   await mariam.goto(`/sessions/${q.session_id}`)
+  await mariam.getByRole('tab', { name: 'Q&A' }).click()
   await expect(mariam.getByText('smooth ER')).toBeVisible()
   await expect(mariam.getByText('mitochondria')).toHaveCount(0)
 })

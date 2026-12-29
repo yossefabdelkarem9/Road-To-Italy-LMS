@@ -173,6 +173,7 @@ test('recording with the watermark, a question with an image, and notifications'
   await page.goto(`/sessions/${s.id}`)
   await page.getByRole('button', { name: 'Play recording' }).click()
   await expect(page.locator('.watermark')).toHaveText('Ahmed Mohamed +201000000051')
+  await page.getByRole('button', { name: /^Q&A/ }).click()
   await page.getByLabel(/^Your question/).fill('What does the ribosome do?')
   await page.getByLabel(/^Image/).setInputFiles({ name: 'q.png', mimeType: 'image/png', buffer: png() })
   await page.getByRole('button', { name: 'Send question' }).click()
@@ -186,8 +187,10 @@ test('recording with the watermark, a question with an image, and notifications'
   // طالب تاني بيشوف السؤال من غير اسم صاحبه
   const other = await as(browser, WHO.mariam)
   await other.goto(`/sessions/${s.id}`)
+  await other.getByRole('tab', { name: 'Q&A' }).click()
   await expect(other.getByText('ribosome')).toBeVisible()
-  expect(await other.content()).not.toContain('Ahmed')
+  expect(await other.content()).not.toContain('Ahmed Mohamed')
+  expect(await other.locator('#panel-questions').innerHTML()).not.toContain('Ahmed')
   await page.goto('/notifications')
   await page.getByRole('button', { name: 'Mark all as read' }).click()
   await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0)
@@ -215,6 +218,8 @@ test('device limit: the third is refused, and it works once the team removes one
   await staff.goto(`/staff/students/${u.id}`)
   await section(staff, 'Devices').getByRole('button', { name: 'Remove device' }).first().click()
   await expect(section(staff, 'Devices').getByRole('button', { name: 'Remove device' })).toHaveCount(1)
+  // الزرار بيتغير اسمه وهو شغال، فبنستنى القاعدة نفسها
+  await expect.poll(async () => (await db`SELECT count(*)::int AS n FROM devices WHERE user_id = ${u.id} AND revoked_at IS NULL`)[0].n).toBe(1)
   await a.goto('/learn'); await expect(a).toHaveURL(/login/)
   await signIn(c, WHO.youssef, PASSWORD)
   await expect(c.getByRole('heading', { name: 'Welcome back, Youssef' })).toBeVisible()

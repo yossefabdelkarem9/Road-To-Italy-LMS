@@ -7,6 +7,7 @@ import { cairoInput, date, dateTime, egp } from '@/lib/format'
 import { or404 } from '@/lib/page'
 import { requireRole } from '@/lib/session'
 import { listDevices } from '@/modules/auth'
+import { isMuted } from '@/modules/chat'
 import { getCohort, primaryTeachers, studentEnrollment, subjectOptions } from '@/modules/enrollment'
 import { KIND_NAME, type Kind } from '@/modules/exams/catalog'
 import { studentScores, subjectAccuracy, weakTopics } from '@/modules/reports'
@@ -20,7 +21,7 @@ export default async function StudentPage({ params }: PageProps<'/staff/students
   const s = await or404(getStudent(Number((await params).id) || 0))
   const e = await studentEnrollment(s.id)
   const cohort = await getCohort(e.cohort_id)
-  const [inst, pays, teachers, options, devices, scores, acc, weak, attempts] = await Promise.all([installmentsOf(e.id), paymentsOf(e.id), primaryTeachers(e.id), subjectOptions(cohort.id), listDevices(s.id), studentScores(s.id, cohort.id), subjectAccuracy(s.id, cohort.id), weakTopics(s.id, cohort.id), studentAttempts(s.id, cohort.id)])
+  const [inst, pays, teachers, options, devices, scores, acc, weak, attempts, muted] = await Promise.all([installmentsOf(e.id), paymentsOf(e.id), primaryTeachers(e.id), subjectOptions(cohort.id), listDevices(s.id), studentScores(s.id, cohort.id), subjectAccuracy(s.id, cohort.id), weakTopics(s.id, cohort.id), studentAttempts(s.id, cohort.id), isMuted(cohort.id, s.id)])
   const now = cairoInput(new Date())
   const price = cohort.price_piastres ? (e.is_renewal ? cohort.price_piastres / 2 : cohort.price_piastres) / 100 : undefined
   return (
@@ -35,6 +36,7 @@ export default async function StudentPage({ params }: PageProps<'/staff/students
         <Section title="Devices" note="Two devices at most. Remove the old one so they can log in again.">{devices.length === 0 ? <p className="text-soft">Never logged in.</p> : <ul className="grid gap-3">{devices.map((d) => <li key={d.id} className="flex flex-wrap items-center justify-between gap-2"><span>{d.label}<br /><span className="text-sm text-soft">Last login {dateTime(d.last_seen_at)}</span></span><ActionForm action={A.revokeDeviceAction} submit="Remove device" button="btn btn-line btn-sm" hidden={{ device: d.id }} confirm={`${d.label} will be logged out immediately. Are you sure?`} /></li>)}</ul>}</Section>
         <Section title="Teachers">{teachers.map((t) => { const others = options.find((o) => o.id === t.subject_id)?.teachers.filter((x) => x.id !== t.teacher_id) ?? []; return <div key={t.subject_id}><p><b className="font-medium">{t.name}</b> {t.teacher}</p>{others.length > 0 && <Fold title="Switch"><ActionForm action={A.staffTeacherAction} submit="Switch" button="btn btn-line btn-sm" hidden={{ enrollment: e.id, subject: t.subject_id }}><Select label="New teacher" name="teacher">{others.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</Select></ActionForm></Fold>}</div> })}</Section>
         <Section title="Account"><ActionForm action={A.passwordLinkAction} submit="Create a new password link" button="btn btn-line" hidden={{ user: s.id }} />
+          {muted && <div className="grid gap-2 rounded-md bg-sand p-3"><p>This student cannot write in class chats.</p><ActionForm action={A.unmuteAction} submit="Allow writing again" button="btn btn-line btn-sm" hidden={{ user: s.id, cohort: cohort.id }} /></div>}
           {e.access !== 'pending' && e.access !== 'cancelled' && <ActionForm action={A.blockAction} submit={e.access === 'blocked' ? 'Open account' : 'Suspend account'} button={`btn ${e.access === 'blocked' ? '' : 'btn-line'}`} hidden={{ enrollment: e.id, on: e.access === 'blocked' ? 0 : 1 }} />}
           {e.access !== 'cancelled' && <Fold title="Cancel subscription"><ActionForm action={A.cancelEnrollmentAction} submit="Cancel subscription permanently" button="btn btn-red" hidden={{ enrollment: e.id }} confirm="Cancelling is permanent. Are you sure?" /></Fold>}</Section>
         <Section title="Latest attempts" note="If a student lost their connection, reopen the attempt with extra time.">{attempts.length === 0 ? <p className="text-soft">None yet.</p> : <ul className="grid gap-2">{attempts.slice(0, 6).map((a) => <li key={a.id}><p className="flex flex-wrap items-center gap-2"><span>{a.title}</span><span className="text-sm text-soft">{KIND_NAME[a.kind as Kind]}, {a.number}, {dateTime(a.started_at)}</span>{a.status === 'in_progress' && <Tag tone="red">Running</Tag>}</p><Fold title="Extend or reopen"><ActionForm action={A.extendAttemptAction} submit="Extend" button="btn btn-line btn-sm" hidden={{ attempt: a.id }}><Input label="Extra minutes" name="minutes" type="number" min={1} max={180} required /><Input label="Reason" name="reason" required /></ActionForm></Fold></li>)}</ul>}</Section>

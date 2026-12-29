@@ -199,6 +199,36 @@ await publishFull(full, owner.id)
 await scheduleExam({ cohort_id: cohort.id, kind: 'full', subject_id: null, title: 'Full mock 2', opens_at: ago(-11 * D), closes_at: ago(-13 * D) }, owner.id)
 await prepareParentReports(cohort)
 
+// شات الحصة اللايف وحصة خلصت، وملاحظات
+const who = async (name: string) => (await sql<U[]>`SELECT *, NULL AS device_id FROM users WHERE full_name = ${name}`)[0]
+const [galal, mona] = await Promise.all(['Mr. Youssef Galal', 'Dr. Mona Salem'].map(who))
+const [liveNow] = await sql<{ id: number; lesson_id: number }[]>`SELECT id, lesson_id FROM class_sessions WHERE status = 'live'`
+type Line = [{ id: number }, string, number?]
+async function talk(session: number, lines: Line[]) {
+  const ids: number[] = []
+  for (const [i, [u, body, reply]] of lines.entries()) {
+    const [m] = await sql<{ id: number }[]>`INSERT INTO chat_messages (session_id, user_id, body, reply_to, sent_at) VALUES (${session}, ${u.id}, ${body}, ${reply === undefined ? null : ids[reply]}, now() - ${(lines.length - i) * 70} * interval '1 second') RETURNING id`
+    ids.push(m.id)
+  }
+  return ids
+}
+const chat = await talk(liveNow.id, [
+  [galal, 'Welcome everyone. Today is syllogisms: keep a pen and paper next to you, we will draw every one of them.'],
+  [mariam, 'Good evening! Sound and picture are clear'],
+  [ahmed, 'Clear here too'],
+  [salma, 'Is “some” the same as “at least one”?'],
+  [galal, 'Yes. In the IMAT, “some” means at least one, and it does not exclude “all”.', 3],
+  [salma, 'That explains my mistake in the last quiz, thank you 🙏'],
+  [omar, 'Can we conclude “some B are A” from “all A are B”?'],
+  [galal, 'Only if you know that at least one A exists. We solve one like this in five minutes.', 6],
+])
+await sql`UPDATE chat_messages SET pinned = true WHERE id = ${chat[0]}`
+for (const [m, users] of [[4, [ahmed, mariam, salma, omar]], [6, [mariam, ahmed]]] as const) for (const u of users) await sql`INSERT INTO chat_likes VALUES (${chat[m]}, ${u.id})`
+const [mitosis] = await sql<{ id: number; lesson_id: number }[]>`SELECT s.id, s.lesson_id FROM class_sessions s JOIN lessons l ON l.id = s.lesson_id WHERE s.recording_status = 'ready' ORDER BY l.code LIMIT 1`
+await talk(mitosis.id, [[mona, 'The recording and the study file will be on this page after the class.'], [ahmed, 'Thank you doctor'], [mariam, 'The diagram at the end was very helpful']])
+for (const [at, body] of [[312, 'Mitochondria and chloroplasts have their own DNA. Comes up often.'], [1145, 'Rough ER has ribosomes, smooth ER makes lipids.']] as const)
+  await sql`INSERT INTO notes (user_id, lesson_id, session_id, at_seconds, body) VALUES (${ahmed.id}, ${mitosis.lesson_id}, ${mitosis.id}, ${at}, ${body})`
+
 console.log(`\nDemo data is ready. Every account uses the password: ${PASSWORD}\n`)
 console.table((await sql<{ role: string; name: string; email: string; mobile: string }[]>`SELECT CASE WHEN is_owner THEN 'owner' WHEN role = 'staff' THEN 'admin' ELSE role::text END AS role, full_name AS name, email, replace(phone, '+2', '') AS mobile FROM users ORDER BY id`).map((x) => ({ ...x })))
 await sql.end()

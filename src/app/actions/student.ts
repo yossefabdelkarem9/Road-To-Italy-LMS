@@ -3,6 +3,7 @@ import { read, run, type ActionState } from '@/lib/action'
 import { saveImage } from '@/lib/storage'
 import { changeTeacher, openEnrollment } from '@/modules/enrollment'
 import { declineRetry, markStudied } from '@/modules/exams/attempts'
+import { deleteNote, saveNote, seconds } from '@/modules/notes'
 import { ask } from '@/modules/qa'
 
 export async function askAction(_: ActionState, form: FormData) {
@@ -26,4 +27,15 @@ export async function changeTeacherAction(_: ActionState, form: FormData) {
     await changeTeacher(e.id, f.id('subject'), f.id('teacher'), u)
     return 'Teacher switched'
   })
+}
+export async function saveNoteAction(_: ActionState, form: FormData) {
+  return run(['student'], async (u) => {
+    const f = read(form)
+    await openEnrollment(u.id)
+    await saveNote(u.id, { id: f.optId('id'), lesson: f.id('lesson'), session: f.optId('session'), at: seconds(f.opt('at', 9)), body: f.str('body', 'your note', 4000) })
+    return 'Note saved'
+  })
+}
+export async function deleteNoteAction(_: ActionState, form: FormData) {
+  return run(['student'], async (u) => { await deleteNote(u.id, read(form).id('id')) })
 }
