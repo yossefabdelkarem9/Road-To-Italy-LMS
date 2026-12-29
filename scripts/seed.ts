@@ -2,7 +2,7 @@ import { sql, tx } from '../src/lib/db'
 import { save } from '../src/lib/storage'
 import { hashPassword } from '../src/modules/auth'
 import { writeQuestion } from '../src/modules/bank'
-import { addFile, saveChapter, saveLesson, saveSubject, setSubjectTeacher } from '../src/modules/curriculum'
+import { addFile, saveChapter, saveLesson, saveSubject, setCheckpoint, setSubjectTeacher } from '../src/modules/curriculum'
 import { activate, currentCohort, register, setBlocked } from '../src/modules/enrollment'
 import { ensureDailyReview, ensureLessonExams, generateFull, publishFull, scheduleExam } from '../src/modules/exams/catalog'
 import { markFileOpened, markStudied, saveAnswers, startAttempt, submitAttempt } from '../src/modules/exams/attempts'
@@ -11,49 +11,60 @@ import { prepareParentReports } from '../src/modules/reports'
 import { demoQuestion } from './demo-questions'
 
 /** بيانات تجريبية كاملة. بيشتغل على قاعدة فاضية بس، ومش في الإنتاج */
-if (process.env.NODE_ENV === 'production') throw new Error('البيانات التجريبية ممنوعة في الإنتاج.')
-if ((await sql`SELECT 1 FROM users LIMIT 1`).length) throw new Error('قاعدة البيانات فيها حسابات بالفعل. مش هلمسها.')
+if (process.env.NODE_ENV === 'production') throw new Error('Demo data is not allowed in production.')
+if ((await sql`SELECT 1 FROM users LIMIT 1`).length) throw new Error('The database already has accounts, so nothing was changed.')
 
 const PASSWORD = 'imat1234'
 const HOUR = 3600_000
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR)
 const day = (offset: number) => sql<{ d: string }[]>`SELECT ((now() AT TIME ZONE 'Africa/Cairo')::date + ${offset}::int) AS d`.then((r) => r[0].d)
+// .test نطاق محجوز للتجارب، فمفيش إيميل ممكن يوصل لحد حقيقي
+const email = (name: string) => `${name}@roadtoitaly.test`
 const phone = (n: number) => '010000000' + String(n).padStart(2, '0')
-type U = { id: number; full_name: string; role: 'student' | 'teacher' | 'staff'; is_owner: boolean; phone: string; email: null; device_id: number }
+type U = { id: number; full_name: string; role: 'student' | 'teacher' | 'staff'; is_owner: boolean; phone: string; email: string | null; device_id: number }
 
 // ===== الدفعة والفريق =====
-await sql`INSERT INTO cohorts (name, starts_on, ends_on, second_due_on, price_piastres, is_current) VALUES ('IMAT 2027 (تجريبي)', ${await day(-21)}, ${await day(200)}, ${await day(5)}, 1200000, true)`
+await sql`INSERT INTO cohorts (name, starts_on, ends_on, second_due_on, price_piastres, is_current) VALUES ('IMAT 2027 (demo)', ${await day(-21)}, ${await day(200)}, ${await day(5)}, 1200000, true)`
 const cohort = await currentCohort()
 const hashed = await hashPassword(PASSWORD)
-const member = async (role: 'teacher' | 'staff', name: string, n: number, owner = false) =>
-  (await sql<U[]>`INSERT INTO users (role, is_owner, full_name, phone, password_hash) VALUES (${role}, ${owner}, ${name}, ${'+2' + phone(n)}, ${hashed}) RETURNING *`)[0]
-const owner = await member('staff', 'محمود', 1, true)
-await member('staff', 'سارة الفريق', 2)
+const member = async (role: 'teacher' | 'staff', name: string, n: number, mail: string, owner = false, headline: string | null = null, bio: string | null = null) =>
+  (await sql<U[]>`INSERT INTO users (role, is_owner, full_name, phone, email, headline, bio, password_hash) VALUES (${role}, ${owner}, ${name}, ${'+2' + phone(n)}, ${email(mail)}, ${headline}, ${bio}, ${hashed}) RETURNING *`)[0]
+const owner = await member('staff', 'Mahmoud Hassan', 1, 'owner', true)
+await member('staff', 'Sara Nabil', 2, 'sara')
+await member('staff', 'Hoda Ramzy', 3, 'hoda')
 
 // ===== المنهج =====
-const PLAN = [
-  { code: 'BIO', name: 'أحياء', section: 'biology', teachers: ['د. منى سالم', 'د. كريم عادل'], chapters: [['الخلية', ['تركيب الخلية', 'الانقسام المتساوي', 'الانقسام الاختزالي']], ['الوراثة', ['قوانين مندل', 'الحمض النووي']]] },
-  { code: 'CHEM', name: 'كيميا', section: 'chemistry', teachers: ['د. هاني فؤاد', 'د. ليلى نصر'], chapters: [['الذرة والمول', ['تركيب الذرة', 'حساب المولات']], ['المحاليل', ['الأحماض والقواعد']]] },
-  { code: 'PHYM', name: 'فيزيا ورياضة', section: 'physics_math', teachers: ['م. طارق زكي', 'م. دينا رأفت'], chapters: [['الميكانيكا', ['الحركة', 'الطاقة']]] },
-  { code: 'LOGIC', name: 'منطق', section: 'logic', teachers: ['أ. يوسف جلال'], chapters: [['الاستدلال', ['المتتاليات', 'القياس المنطقي']]] },
-  { code: 'ENG', name: 'قراءة وإنجليزي', section: 'reading', teachers: ['أ. نور حسين'], chapters: [['القراءة', ['المفردات']]] },
-] as const
+type Plan = { code: string; name: string; section: string; teachers: [name: string, mail: string, headline: string, bio: string][]; chapters: [title: string, lessons: string[], checkpoint?: true][] }
+/** true = بعد الشابتر ده فيه امتحان تراكمي */
+const PLAN: Plan[] = [
+  { code: 'BIO', name: 'Biology', section: 'biology', teachers: [['Dr. Mona Salem', 'mona', 'Cell biology and genetics', 'Medical doctor who has taught pre-med biology for nine years. Her classes start from exam questions and work back to the idea behind them.'], ['Dr. Karim Adel', 'karim', 'Human physiology', 'Teaches physiology with diagrams drawn live in class, then turns each one into the questions the IMAT asks.']],
+    chapters: [['Cell biology', ['Cell structure', 'Mitosis', 'Meiosis']], ['Genetics', ['Mendel’s laws', 'DNA and protein synthesis'], true], ['Human physiology', ['Circulation and respiration', 'The nervous system']], ['Evolution and ecology', ['Natural selection'], true]] },
+  { code: 'CHEM', name: 'Chemistry', section: 'chemistry', teachers: [['Dr. Hany Fouad', 'hany', 'General chemistry', 'Focuses on fast, reliable calculation without a calculator.'], ['Dr. Laila Nasr', 'laila', 'Organic chemistry', 'Teaches organic chemistry through patterns instead of memorising reactions.']],
+    chapters: [['Atoms and moles', ['Atomic structure', 'Mole calculations']], ['Solutions', ['Acids and bases'], true], ['Reactions and energy', ['Reaction rates']], ['Organic chemistry', ['Functional groups'], true]] },
+  { code: 'PHYM', name: 'Physics and maths', section: 'physics_math', teachers: [['Eng. Tarek Zaki', 'tarek', 'Mechanics and electricity', 'Engineer who teaches each law with the question types that use it.'], ['Eng. Dina Raafat', 'dina', 'Algebra and probability', 'Covers only the maths the IMAT needs, in the shortest method that works.']],
+    chapters: [['Mechanics', ['Motion', 'Energy']], ['Electricity', ['Circuits'], true], ['Algebra and functions', ['Equations and graphs']], ['Probability', ['Counting and probability'], true]] },
+  { code: 'LOGIC', name: 'Logic', section: 'logic', teachers: [['Mr. Youssef Galal', 'galal', 'Logic and problem solving', 'Trains one method per question type until it becomes automatic.']],
+    chapters: [['Reasoning', ['Sequences', 'Syllogisms']], ['Problem solving', ['Tables and conditions'], true]] },
+  { code: 'ENG', name: 'Reading and general knowledge', section: 'reading', teachers: [['Ms. Nour Hussein', 'nour', 'Reading and general knowledge', 'Reads one short academic text with students every class.']],
+    chapters: [['Vocabulary', ['Academic vocabulary']], ['Academic texts', ['Main idea and inference'], true], ['Culture and society', ['European institutions']]] },
+]
 const teachers: Record<string, U[]> = {}
 let t = 10
 for (const s of PLAN) {
   await saveSubject({ code: s.code, name: s.name, section: s.section }, owner.id)
   const [{ id: subject }] = await sql<{ id: number }[]>`SELECT id FROM subjects WHERE code = ${s.code}`
   teachers[s.code] = []
-  for (const name of s.teachers) {
-    const u = await member('teacher', name, ++t)
+  for (const [name, mail, headline, bio] of s.teachers) {
+    const u = await member('teacher', name, ++t, mail, false, headline, bio)
     teachers[s.code].push(u)
     await setSubjectTeacher(cohort.id, subject, u.id, true, owner.id)
   }
-  for (const [ci, [title, lessons]] of s.chapters.entries()) {
+  for (const [ci, [title, lessons, checkpoint]] of s.chapters.entries()) {
     const code = `${s.code}-0${ci + 1}`
     await saveChapter({ subject_id: subject, code, title })
     const [{ id: chapter }] = await sql<{ id: number }[]>`SELECT id FROM chapters WHERE code = ${code}`
     for (const [li, l] of lessons.entries()) await saveLesson({ chapter_id: chapter, code: `${code}-0${li + 1}`, title: l })
+    if (checkpoint) await setCheckpoint(chapter, true, cohort.id, owner.id)
   }
 }
 
@@ -68,7 +79,7 @@ await tx(async (db) => {
       const at = i % 5
       const options = [...q.wrong.slice(0, at), q.right, ...q.wrong.slice(at)]
       if (new Set(options).size !== 5) throw new Error(`bad demo question ${s.code} ${i}`)
-      await writeQuestion(db, { code: `${s.code}-Q${String(++i).padStart(4, '0')}`, lesson_id: lesson.id, topic: q.topic, level, pool, source: 'بيانات تجريبية', stem: q.stem, options, answer: at + 1, explanation: q.explanation, image_key: null }, null)
+      await writeQuestion(db, { code: `${s.code}-Q${String(++i).padStart(4, '0')}`, lesson_id: lesson.id, topic: q.topic, level, pool, source: 'Demo data', stem: q.stem, options, answer: at + 1, explanation: q.explanation, image_key: null }, null)
     }
     const mine = lessons.filter((l) => l.subject === s.code)
     for (const l of mine) for (let k = 0; k < (s.code === 'ENG' ? 48 : 45); k++) await add(l, k % 3 === 0 ? 'easy' : 'hard', 'practice')
@@ -86,7 +97,7 @@ function pdf(line: string) {
   out += `xref\n0 6\n0000000000 65535 f \n${offsets.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
   return Buffer.from(out, 'latin1')
 }
-for (const l of lessons) await addFile({ cohort_id: cohort.id, lesson_id: l.id, title: `ملف ${l.title}`, key: await save('study', pdf(l.code), 'pdf') }, owner.id)
+for (const l of lessons) await addFile({ cohort_id: cohort.id, lesson_id: l.id, title: l.title, key: await save('study', pdf(l.code), 'pdf') }, owner.id)
 
 // ===== الحصص =====
 const lesson = (code: string) => lessons.find((l) => l.code === code)!
@@ -111,6 +122,7 @@ await session('LOGIC-01-01', 0, 12 * D, { status: 'ended', recording: true })
 await session('BIO-01-02', 0, 9 * D, { status: 'ended', recording: true })
 await session('CHEM-01-02', 0, 6 * D, { status: 'ended', recording: true })
 await session('ENG-01-01', 0, 4 * D, { status: 'ended', recording: true })
+await session('ENG-02-01', 0, 2 * D, { status: 'ended', recording: true })
 await session('BIO-01-03', 0, 5, { status: 'ended' })
 await session('LOGIC-01-02', 0, 0.5, { status: 'live' })
 await session('PHYM-01-02', 0, -20, { status: 'scheduled' })
@@ -118,15 +130,15 @@ await session('CHEM-02-01', 0, -44, { status: 'scheduled', youtube: false })
 await session('BIO-02-01', 0, -70, { status: 'scheduled' })
 
 // ===== الطلبة =====
-const NAMES = ['أحمد محمد', 'مريم خالد', 'يوسف إبراهيم', 'سلمى أشرف', 'عمر حسام', 'حبيبة وليد', 'زياد شريف', 'فريدة ماجد']
+const NAMES = ['Ahmed Mohamed', 'Mariam Khaled', 'Youssef Ibrahim', 'Salma Ashraf', 'Omar Hossam', 'Habiba Walid', 'Ziad Sherif', 'Farida Maged']
 const subjects = await sql<{ id: number; code: string }[]>`SELECT id, code FROM subjects`
 const students: (U & { enrollment: number })[] = []
 for (const [i, name] of NAMES.entries()) {
   // أرقام أولياء الأمور من النطاق المحجوز للتجارب، عشان مفيش رسالة توصل لحد حقيقي
-  await register({ full_name: name, phone: phone(51 + i), email: null, password: PASSWORD, parent_name: `ولي أمر ${name.split(' ')[0]}`, parent_phone: '+120255501' + String(i).padStart(2, '0'), teachers: new Map(subjects.map((s) => [s.id, teachers[s.code][i % 3 === 2 && teachers[s.code].length > 1 ? 1 : 0].id])) })
+  await register({ full_name: name, phone: phone(51 + i), email: email(name.split(' ')[0].toLowerCase()), password: PASSWORD, parent_name: `Mr. ${name.split(' ')[1]}`, parent_phone: '+120255501' + String(i).padStart(2, '0'), teachers: new Map(subjects.map((s) => [s.id, teachers[s.code][i % 3 === 2 && teachers[s.code].length > 1 ? 1 : 0].id])) })
   const [u] = await sql<(U & { enrollment: number })[]>`SELECT u.*, e.id AS enrollment FROM users u JOIN enrollments e ON e.student_id = u.id WHERE u.phone = ${'+2' + phone(51 + i)}`
   students.push(u)
-  if (name === 'حبيبة وليد') continue // مستنية التفعيل
+  if (name === 'Habiba Walid') continue // مستنية التفعيل
   await activate(u.enrollment, owner.id, { total_piastres: 1200000, paid_piastres: i % 4 === 1 ? 1200000 : 600000, method: i % 2 ? 'bank_transfer' : 'instapay', reference: `DEMO-${i + 1}`, paid_at: ago(20 * D - i * 5), second_due_on: cohort.second_due_on })
   await sql`UPDATE enrollments SET created_at = ${ago(20 * D)}, activated_at = ${ago(20 * D - i)} WHERE id = ${u.enrollment}`
 }
@@ -171,25 +183,22 @@ await sql`INSERT INTO attendance (session_id, student_id, first_seen_at, last_se
   FROM class_sessions s, enrollments e WHERE s.status = 'ended' AND e.status = 'active' AND (s.id + e.student_id) % 5 <> 0`
 
 // ===== أسئلة الطلبة =====
-await ask(first, ahmed, 'ليه الـ mitochondria ليها DNA خاص بيها؟', null)
+await ask(first, ahmed, 'Why do mitochondria have their own DNA?', null)
 const [q] = await sql<{ id: number }[]>`SELECT id FROM qa_questions ORDER BY id LIMIT 1`
-await reply(q.id, teachers.BIO[0], 'لأن أصلها بكتيريا دخلت جوه الخلية زمان (endosymbiosis)، ففضلت محتفظة بجزء من الـ DNA بتاعها.', null)
-await ask(first, salma, 'إيه الفرق بين الـ rough والـ smooth ER؟', null)
+await reply(q.id, teachers.BIO[0], 'Because they began as bacteria that entered an early cell (endosymbiosis), and they kept part of their own DNA.', null)
+await ask(first, salma, 'What is the difference between rough and smooth ER?', null)
 
 // ===== امتحانات متجدولة =====
 await ensureDailyReview()
 const bio = subjects.find((s) => s.code === 'BIO')!.id
-await scheduleExam({ cohort_id: cohort.id, kind: 'subject', subject_id: bio, title: 'امتحان الأحياء', opens_at: ago(2), closes_at: ago(-46) }, owner.id)
-const full = await scheduleExam({ cohort_id: cohort.id, kind: 'full', subject_id: null, title: 'الشامل 1', opens_at: ago(3), closes_at: ago(-45) }, owner.id)
+await scheduleExam({ cohort_id: cohort.id, kind: 'subject', subject_id: bio, title: 'Biology subject exam', opens_at: ago(2), closes_at: ago(-46) }, owner.id)
+const full = await scheduleExam({ cohort_id: cohort.id, kind: 'full', subject_id: null, title: 'Full mock 1', opens_at: ago(3), closes_at: ago(-45) }, owner.id)
 const short = await generateFull(full, owner.id)
 if (short.length) throw new Error('demo bank too small for a full exam')
 await publishFull(full, owner.id)
-await scheduleExam({ cohort_id: cohort.id, kind: 'full', subject_id: null, title: 'الشامل 2', opens_at: ago(-11 * D), closes_at: ago(-13 * D) }, owner.id)
+await scheduleExam({ cohort_id: cohort.id, kind: 'full', subject_id: null, title: 'Full mock 2', opens_at: ago(-11 * D), closes_at: ago(-13 * D) }, owner.id)
 await prepareParentReports(cohort)
 
-console.log(`\nالبيانات التجريبية جاهزة. كلمة السر لكل الحسابات: ${PASSWORD}\n`)
-console.table([
-  ['صاحب المنصة (محمود)', phone(1)], ['الفريق (سارة)', phone(2)], ['مدرس أحياء (د. منى)', phone(11)], ['مدرس أحياء تاني (د. كريم)', phone(12)], ['مدرس كيميا (د. هاني)', phone(13)],
-  ['طالب شغال (أحمد)', phone(51)], ['طالبة متفوقة (مريم)', phone(52)], ['مستنية التفعيل (حبيبة)', phone(56)], ['واقف بسبب الدفع (زياد)', phone(57)], ['موقوفة يدوي (فريدة)', phone(58)],
-].map(([الحساب, الموبايل]) => ({ الحساب, الموبايل })))
+console.log(`\nDemo data is ready. Every account uses the password: ${PASSWORD}\n`)
+console.table((await sql<{ role: string; name: string; email: string; mobile: string }[]>`SELECT CASE WHEN is_owner THEN 'owner' WHEN role = 'staff' THEN 'admin' ELSE role::text END AS role, full_name AS name, email, replace(phone, '+2', '') AS mobile FROM users ORDER BY id`).map((x) => ({ ...x })))
 await sql.end()

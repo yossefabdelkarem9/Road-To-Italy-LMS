@@ -14,7 +14,7 @@ export const GET = api(async (user, id) => {
     const e = await openEnrollment(user.id)
     if (e.cohort_id !== f.cohort_id) throw notFound()
     const [l] = await lessonStates(user.id, e.cohort_id, { lessonId: f.lesson_id })
-    if (l.simple.finished === 0) throw new AppError('locked', 'الملف بيفتح بعد الامتحان البسيط.')
+    if (l.simple.finished === 0) throw new AppError('locked', 'The file opens after the quick quiz.')
     await markFileOpened(e.id, f.lesson_id)
   }
   const data = await load(f.storage_key)

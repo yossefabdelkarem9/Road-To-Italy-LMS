@@ -7,22 +7,22 @@ const PAGES = async (): Promise<Record<string, [string, string][]>> => {
   const rec = await id(`SELECT id FROM class_sessions WHERE recording_status = 'ready' ORDER BY id LIMIT 1`)
   const live = await id(`SELECT id FROM class_sessions WHERE status = 'live'`)
   const soon = await id(`SELECT id FROM class_sessions WHERE status = 'scheduled' ORDER BY id LIMIT 1`)
-  const ahmed = await id(`SELECT id FROM users WHERE full_name = 'أحمد محمد'`)
+  const ahmed = await id(`SELECT id FROM users WHERE full_name = 'Ahmed Mohamed'`)
   const result = await id(`SELECT id FROM attempts WHERE student_id = ${ahmed} AND number = 2 LIMIT 1`)
   return {
     ahmed: [['home', '/learn'], ['practice', '/practice'], ['subjects', '/subjects'], ['subject', '/subjects/BIO'], ['lesson', `/lessons/${lesson}`], ['session-recorded', `/sessions/${rec}`], ['session-live', `/sessions/${live}`], ['session-soon', `/sessions/${soon}`],
       ['exams', '/exams'], ['progress', '/progress'], ['account', '/account'], ['result', `/attempts/${result}/result`], ['notifications', '/notifications']],
     mona: [['home', '/teacher'], ['sessions', '/teacher/sessions'], ['session', `/teacher/sessions/${rec}`], ['students', '/teacher/students'], ['student', `/teacher/students/${ahmed}`], ['hard', '/teacher/hard-questions'], ['times', '/teacher/response-times'],
       ['question', `/teacher/questions/${await id('SELECT id FROM qa_questions ORDER BY id LIMIT 1')}`], ['notifications', '/notifications']],
-    owner: [['home', '/staff'], ['students', '/staff/students'], ['student', `/staff/students/${ahmed}`], ['pending', `/staff/students/${await id(`SELECT id FROM users WHERE full_name = 'حبيبة وليد'`)}`], ['sessions', '/staff/sessions'], ['session-live', `/staff/sessions/${live}`], ['session-ended', `/staff/sessions/${rec}`], ['session-soon', `/staff/sessions/${soon}`],
+    owner: [['home', '/staff'], ['students', '/staff/students'], ['student', `/staff/students/${ahmed}`], ['pending', `/staff/students/${await id(`SELECT id FROM users WHERE full_name = 'Habiba Walid'`)}`], ['sessions', '/staff/sessions'], ['session-live', `/staff/sessions/${live}`], ['session-ended', `/staff/sessions/${rec}`], ['session-soon', `/staff/sessions/${soon}`],
       ['curriculum', '/staff/curriculum'], ['subject', `/staff/curriculum/${await id(`SELECT id FROM subjects WHERE code = 'BIO'`)}`], ['questions', '/staff/questions'], ['question', `/staff/questions/${await id('SELECT id FROM questions ORDER BY id LIMIT 1')}`], ['import', '/staff/questions/import'],
-      ['exams', '/staff/exams'], ['exam-full', `/staff/exams/${await id(`SELECT id FROM exams WHERE title = 'الشامل 1'`)}`], ['exam-draft', `/staff/exams/${await id(`SELECT id FROM exams WHERE title = 'الشامل 2'`)}`], ['reports', '/staff/reports'], ['parents', '/staff/parents'], ['statements', '/staff/statements'], ['team', '/staff/team'], ['settings', '/staff/settings'], ['notifications', '/notifications']],
+      ['exams', '/staff/exams'], ['exam-full', `/staff/exams/${await id(`SELECT id FROM exams WHERE title = 'Full mock 1'`)}`], ['exam-draft', `/staff/exams/${await id(`SELECT id FROM exams WHERE title = 'Full mock 2'`)}`], ['reports', '/staff/reports'], ['parents', '/staff/parents'], ['statements', '/staff/statements'], ['team', '/staff/team'], ['settings', '/staff/settings'], ['notifications', '/notifications']],
   }
 }
 
 for (const who of ['ahmed', 'mona', 'owner'] as const)
   for (const [size, viewport] of [['mobile', PHONE], ['desktop', DESKTOP]] as const)
-    test(`كل صفحات ${who} بتفتح سليمة (${size})`, async ({ browser }) => {
+    test(`every page of ${who} opens cleanly (${size})`, async ({ browser }) => {
       const page = await as(browser, WHO[who], viewport)
       const problems: string[] = []
       page.on('pageerror', (e) => problems.push(`${page.url()} ${e.message}`))
@@ -39,7 +39,7 @@ for (const who of ['ahmed', 'mona', 'owner'] as const)
       expect(problems).toEqual([])
     })
 
-test('من غير دخول: كل حاجة بترجع لصفحة الدخول', async ({ page }) => {
+test('logged out: everything returns to the login page', async ({ page }) => {
   for (const p of ['/learn', '/practice', '/subjects', '/teacher', '/staff', '/staff/students', '/notifications', '/attempts/1']) {
     await page.goto(p)
     await expect(page).toHaveURL(/\/login$/)
@@ -52,7 +52,7 @@ test('من غير دخول: كل حاجة بترجع لصفحة الدخول', a
   await page.goto('/login'); await shot(page, 'login-desktop')
 })
 
-test('الزائر: الرئيسية بالكورسات، وصفحة كل كورس، وسؤال تفاعلي', async ({ page }) => {
+test('visitor: home with courses, each course page, and an interactive question', async ({ page }) => {
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(e.message))
   for (const [size, viewport] of [['mobile', PHONE], ['desktop', DESKTOP]] as const) {
@@ -61,33 +61,33 @@ test('الزائر: الرئيسية بالكورسات، وصفحة كل كور
     await page.goto('/courses/BIO'); await noOverflow(page); await shot(page, `course-${size}`)
   }
   await page.goto('/')
-  const quiz = page.getByRole('region', { name: 'جرب أسئلة IMAT' })
-  for (const [pick, next] of [[1, 'السؤال اللي بعده'], [0, 'السؤال اللي بعده'], [2, 'شوف نتيجتك']] as const) {
+  const quiz = page.getByRole('region', { name: 'Try IMAT questions' })
+  for (const [pick, next] of [[1, 'Next question'], [0, 'Next question'], [2, 'See your score']] as const) {
     await quiz.getByRole('group').getByRole('button').nth(pick).click()
     await quiz.getByRole('button', { name: next }).click()
   }
   // 2×1.5 − 0.4
   await expect(quiz.getByText('2.6', { exact: true })).toBeVisible()
-  const subjects = await db`SELECT code, name_ar FROM subjects`
+  const subjects = await db`SELECT code, name FROM subjects`
   await expect(page.locator('#courses li')).toHaveCount(subjects.length)
-  await page.locator('#courses').getByRole('link', { name: /أحياء/ }).click()
+  await page.locator('#courses').getByRole('link', { name: /Biology/ }).click()
   await expect(page).toHaveURL(/courses\/BIO$/)
-  await expect(page.getByText('الانقسام المتساوي')).toBeVisible()
+  await expect(page.getByText('Mitosis')).toBeVisible()
   // محتوى الكورس عناوين بس: مفيش لينك لدرس أو ملف أو حصة
   expect(await page.content()).not.toMatch(/\/lessons\/|\/api\/files|youtu/)
-  await page.getByRole('main').getByRole('link', { name: 'سجل في الكورس' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Create an account' }).click()
   await expect(page).toHaveURL(/register$/)
   expect((await page.goto('/courses/NOPE'))!.status()).toBe(404)
   expect(problems).toEqual([])
 })
 
-test('كل دور ممنوع من صفحات غيره', async ({ browser }) => {
+test('each role is blocked from the others’ pages', async ({ browser }) => {
   const student = await as(browser, WHO.ahmed)
   const teacher = await as(browser, WHO.mona)
   for (const p of ['/staff', '/staff/students', '/staff/settings', '/teacher']) { await student.goto(p); await expect(student).toHaveURL(/\/learn$/) }
   for (const p of ['/staff', '/staff/team', '/']) { await teacher.goto(p); await expect(teacher).toHaveURL(/\/teacher$/) }
   // إجابات طالب تاني، ونتيجته، وملفات الفريق
-  const [other] = await db`SELECT a.id FROM attempts a JOIN users u ON u.id = a.student_id WHERE u.full_name = 'مريم خالد' LIMIT 1`
+  const [other] = await db`SELECT a.id FROM attempts a JOIN users u ON u.id = a.student_id WHERE u.full_name = 'Mariam Khaled' LIMIT 1`
   expect((await student.request.get(`/api/attempts/${other.id}`)).status()).toBe(404)
   expect((await student.goto(`/attempts/${other.id}/result`))!.status()).toBe(404)
   await student.goto('/')
@@ -103,8 +103,8 @@ test('كل دور ممنوع من صفحات غيره', async ({ browser }) => {
   expect(res.status()).toBe(404)
 })
 
-test('الحساب المقفول بيشوف السبب بس', async ({ browser }) => {
-  for (const [who, title] of [['habiba', 'حسابك مستني التفعيل'], ['ziad', 'حسابك واقف لحد ما الدفعة تتسجل'], ['farida', 'حسابك موقوف']] as const) {
+test('a blocked account only sees the reason', async ({ browser }) => {
+  for (const [who, title] of [['habiba', 'Your account is waiting for activation'], ['ziad', 'Your account is paused until the payment is recorded'], ['farida', 'Your account is suspended']] as const) {
     const page = await as(browser, WHO[who], PHONE)
     for (const p of ['/', '/subjects', '/exams', '/progress']) { await page.goto(p); await expect(page).toHaveURL(/\/waiting$/) }
     await expect(page.getByRole('heading', { name: title })).toBeVisible()
@@ -116,11 +116,11 @@ test('الحساب المقفول بيشوف السبب بس', async ({ browser 
   }
 })
 
-test('كلمة سر غلط، وبعد 5 مرات بيقف', async ({ page }) => {
-  for (let i = 0; i < 5; i++) { await signIn(page, WHO.omar, 'wrong-pass'); await expect(page.getByText('رقم الموبايل أو كلمة السر غلط.')).toBeVisible() }
+test('a wrong password, and it stops after 5 tries', async ({ page }) => {
+  for (let i = 0; i < 5; i++) { await signIn(page, WHO.omar, 'wrong-pass'); await expect(page.getByText('Wrong login details or password.')).toBeVisible() }
   // الرقم بيفضل مكتوب بعد الخطأ
-  await expect(page.getByLabel('رقم الموبايل')).toHaveValue(WHO.omar)
+  await expect(page.getByLabel('Mobile number')).toHaveValue(WHO.omar)
   await signIn(page, WHO.omar)
-  await expect(page.getByText('محاولات كتير غلط')).toBeVisible()
+  await expect(page.getByText('Too many wrong attempts')).toBeVisible()
   await db`DELETE FROM login_failures`
 })

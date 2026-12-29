@@ -2,7 +2,7 @@ import { sql, type Sql } from '@/lib/db'
 
 /** حالة كل درس للطالب. كله محسوب من البيانات، مفيش خانة «مفتوح» بتتحفظ. */
 export type LessonState = {
-  id: number; code: string; title: string; chapter_id: number; chapter: string; subject_id: number; subject: string; subject_code: string
+  id: number; code: string; title: string; chapter_id: number; chapter: string; checkpoint: boolean; subject_id: number; subject: string; subject_code: string
   taught: boolean; live: boolean; has_earlier: boolean; files: number
   file_opened: boolean; studied: boolean
   simple_id: number | null; hard_id: number | null; cumulative_id: number | null
@@ -19,7 +19,7 @@ export async function lessonStates(studentId: number, cohortId: number, filter: 
   const examId = (kind: string) => db`(SELECT id FROM exams WHERE lesson_id = l.id AND cohort_id = ${cohortId} AND kind = ${kind})`
   return db<LessonState[]>`
     WITH ended AS (SELECT lesson_id, min(ended_at) AS at FROM class_sessions WHERE cohort_id = ${cohortId} AND status = 'ended' GROUP BY 1)
-    SELECT l.id, l.code, l.title, c.id AS chapter_id, c.title AS chapter, s.id AS subject_id, s.name_ar AS subject, s.code AS subject_code,
+    SELECT l.id, l.code, l.title, c.id AS chapter_id, c.title AS chapter, c.checkpoint, s.id AS subject_id, s.name AS subject, s.code AS subject_code,
       en.at IS NOT NULL AS taught,
       EXISTS (SELECT 1 FROM class_sessions x WHERE x.lesson_id = l.id AND x.cohort_id = ${cohortId} AND x.status = 'live') AS live,
       EXISTS (SELECT 1 FROM ended e2 JOIN lessons l2 ON l2.id = e2.lesson_id JOIN chapters c2 ON c2.id = l2.chapter_id
@@ -46,11 +46,11 @@ export function steps(l: LessonState): Step[] {
   const hardDone = l.hard.finished > 0
   // درس من غير ملف: الفريق لسه مارفعوش. الصعب بيفضل مستنيه
   const out: Step[] = [
-    { key: 'session', state: l.taught ? 'done' : 'current', hint: l.live ? 'لايف دلوقتي' : l.taught ? 'اتشرحت' : 'لسه ماتشرحتش' },
-    { key: 'simple', state: simpleDone ? 'done' : l.taught ? 'current' : 'locked', hint: 'بيفتح أول ما الحصة تخلص' },
-    { key: 'file', state: l.studied ? 'done' : simpleDone ? 'current' : 'locked', hint: 'بيفتح بعد الامتحان البسيط' },
-    { key: 'hard', state: hardDone ? 'done' : l.studied ? 'current' : 'locked', hint: 'بيفتح بعد ما تدوس «ذاكرت الملف»' },
+    { key: 'session', state: l.taught ? 'done' : 'current', hint: l.live ? 'Live now' : l.taught ? 'Taught' : 'Not taught yet' },
+    { key: 'simple', state: simpleDone ? 'done' : l.taught ? 'current' : 'locked', hint: 'Opens when the class ends' },
+    { key: 'file', state: l.studied ? 'done' : simpleDone ? 'current' : 'locked', hint: 'Opens after the quick quiz' },
+    { key: 'hard', state: hardDone ? 'done' : l.studied ? 'current' : 'locked', hint: 'Opens when you press “I studied the file”' },
   ]
-  if (l.has_earlier) out.push({ key: 'cumulative', state: l.cumulative.finished > 0 ? 'done' : hardDone ? 'current' : 'locked', hint: 'بيفتح بعد الامتحان الصعب' })
+  if (l.has_earlier) out.push({ key: 'cumulative', state: l.cumulative.finished > 0 ? 'done' : hardDone ? 'current' : 'locked', hint: 'Opens after the hard quiz' })
   return out
 }

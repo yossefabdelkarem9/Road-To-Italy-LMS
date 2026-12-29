@@ -29,7 +29,7 @@ export function ActionForm({ action, children, submit, hidden = {}, className = 
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {children}
       <div className="grid justify-items-start gap-2">
-        <button className={button} disabled={pending}>{pending ? 'ثواني...' : submit}</button>
+        <button className={button} disabled={pending}>{pending ? 'One moment...' : submit}</button>
         <div role="status">
           {state?.error && <p className="rounded-lg bg-blush px-3 py-2 text-sm text-rosso">{state.error}</p>}
           {state?.ok && <p className="text-sm font-medium text-ok">{state.ok}</p>}
@@ -45,8 +45,8 @@ export function CopyLink({ path }: { path: string }) {
   const url = typeof window === 'undefined' ? path : window.location.origin + path
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2">
-      <input className="input num w-72" dir="ltr" readOnly value={url} onFocus={(e) => e.target.select()} aria-label="اللينك" />
-      <button type="button" className="btn btn-line btn-sm" onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true) }}>{copied ? 'اتنسخ' : 'انسخ اللينك'}</button>
+      <input className="input num w-72" readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link" />
+      <button type="button" className="btn btn-line btn-sm" onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true) }}>{copied ? 'Copied' : 'Copy link'}</button>
     </div>
   )
 }

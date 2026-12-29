@@ -21,12 +21,12 @@ export async function world(opts: { easy?: number; hard?: number; section?: stri
   const staff = await user('staff')
   const [t1, t2] = [await user('teacher'), await user('teacher')]
   const code = 'S' + uid()
-  const [subject] = await sql`INSERT INTO subjects (code, name_ar, section, sort) VALUES (${code}, 'أحياء', ${opts.section ?? 'biology'}, 1) RETURNING *`
+  const [subject] = await sql`INSERT INTO subjects (code, name, section, sort) VALUES (${code}, 'Biology', ${opts.section ?? 'biology'}, 1) RETURNING *`
   await sql`INSERT INTO subject_teachers VALUES (${cohort.id}, ${subject.id}, ${t1.id}), (${cohort.id}, ${subject.id}, ${t2.id})`
-  const [chapter] = await sql`INSERT INTO chapters (subject_id, code, title, sort) VALUES (${subject.id}, ${code + '-01'}, 'شابتر', 1) RETURNING *`
+  const [chapter] = await sql`INSERT INTO chapters (subject_id, code, title, sort) VALUES (${subject.id}, ${code + '-01'}, 'chapter', 1) RETURNING *`
   const lessons: { id: number; code: string }[] = []
   for (let i = 1; i <= 3; i++) {
-    const [l] = await sql<{ id: number; code: string }[]>`INSERT INTO lessons (chapter_id, code, title, sort) VALUES (${chapter.id}, ${`${code}-01-0${i}`}, ${'درس ' + i}, ${i}) RETURNING *`
+    const [l] = await sql<{ id: number; code: string }[]>`INSERT INTO lessons (chapter_id, code, title, sort) VALUES (${chapter.id}, ${`${code}-01-0${i}`}, ${'lessons ' + i}, ${i}) RETURNING *`
     lessons.push(l)
     await questions(l.id, 'easy', opts.easy ?? 15)
     await questions(l.id, 'hard', opts.hard ?? 30)
@@ -38,7 +38,7 @@ export async function world(opts: { easy?: number; hard?: number; section?: stri
 export async function questions(lessonId: number, level: 'easy' | 'hard', count: number, pool = 'practice') {
   await sql.begin(async (t) => {
     for (let i = 0; i < count; i++) {
-      const [tp] = pool === 'practice' ? await t`INSERT INTO topics (lesson_id, name) VALUES (${lessonId}, ${'نقطة ' + (i % 3)}) ON CONFLICT (lesson_id, name) DO UPDATE SET name = excluded.name RETURNING id` : [{ id: null }]
+      const [tp] = pool === 'practice' ? await t`INSERT INTO topics (lesson_id, name) VALUES (${lessonId}, ${'topic ' + (i % 3)}) ON CONFLICT (lesson_id, name) DO UPDATE SET name = excluded.name RETURNING id` : [{ id: null }]
       const [q] = await t`INSERT INTO questions (code, lesson_id, topic_id, level, pool, source, stem, explanation) VALUES (${'Q' + uid()}, ${lessonId}, ${tp.id}, ${level}, ${pool}, 'SECRET_SOURCE', 'stem', 'SECRET_EXPLANATION') RETURNING id`
       await t`INSERT INTO question_options (question_id, position, body, is_correct) SELECT ${q.id}, i, CASE i WHEN 1 THEN 'right' ELSE 'wrong ' || i END, i = 1 FROM generate_series(1, 5) i`
     }

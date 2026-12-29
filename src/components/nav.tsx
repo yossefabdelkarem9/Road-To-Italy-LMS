@@ -11,7 +11,7 @@ const active = (path: string, i: Item, root: string) => i.href === root ? path =
 export function StudentNav({ items }: { items: Item[] }) {
   const path = usePathname()
   return (
-    <nav aria-label="الصفحات" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:static md:h-full md:border-0 md:pb-0">
+    <nav aria-label="Pages" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:static md:h-full md:border-0 md:pb-0">
       <ul className="flex justify-around md:h-full md:gap-1">
         {items.map((i) => {
           const on = active(path, i, '/learn')
@@ -30,7 +30,7 @@ export function SideNav({ items, root }: { items: Item[]; root: string }) {
   // على الموبايل: الصفحة الحالية تبقى ظاهرة في الشريط
   useEffect(() => { nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [path])
   return (
-    <nav ref={nav} aria-label="الصفحات" className="overflow-x-auto border-b border-line md:overflow-visible md:border-0">
+    <nav ref={nav} aria-label="Pages" className="overflow-x-auto border-b border-line md:overflow-visible md:border-0">
       <ul className="flex gap-1 px-3 md:grid md:gap-0.5">
         {items.map((i) => {
           const on = active(path, i, root)

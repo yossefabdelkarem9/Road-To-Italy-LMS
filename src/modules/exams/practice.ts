@@ -13,8 +13,8 @@ const revealed = (studentId: number, cohortId: number) => sql`
     AND (e.kind <> 'full' OR e.closes_at + e.duration_seconds * interval '1 second' <= now())
   ORDER BY i.question_id, a.finished_at DESC`
 
-export const practiceCounts = (studentId: number, cohortId: number) => sql<{ subject_id: number; code: string; name_ar: string; section: string | null; total: number; wrong: number }[]>`
-  SELECT s.id AS subject_id, s.code, s.name_ar, s.section, count(r.question_id)::int AS total, (count(*) FILTER (WHERE r.question_id IS NOT NULL AND NOT r.is_correct))::int AS wrong
+export const practiceCounts = (studentId: number, cohortId: number) => sql<{ subject_id: number; code: string; name: string; section: string | null; total: number; wrong: number }[]>`
+  SELECT s.id AS subject_id, s.code, s.name, s.section, count(r.question_id)::int AS total, (count(*) FILTER (WHERE r.question_id IS NOT NULL AND NOT r.is_correct))::int AS wrong
   FROM subjects s LEFT JOIN chapters c ON c.subject_id = s.id LEFT JOIN lessons l ON l.chapter_id = c.id LEFT JOIN questions q ON q.lesson_id = l.id
   LEFT JOIN (${revealed(studentId, cohortId)}) r ON r.question_id = q.id GROUP BY s.id ORDER BY s.sort`
 

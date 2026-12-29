@@ -4,7 +4,7 @@ import { or404 } from '@/lib/page'
 import { requireRole } from '@/lib/session'
 import { attemptForRunner } from '@/modules/exams/attempts'
 
-export const metadata = { title: 'امتحان' }
+export const metadata = { title: 'Exam' }
 /** من غير شرط الحساب المفتوح: اللي بدأ امتحان بيكمله حتى لو حسابه وقف في النص */
 export default async function AttemptPage({ params }: PageProps<'/attempts/[id]'>) {
   const user = await requireRole('student')

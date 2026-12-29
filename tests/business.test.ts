@@ -21,12 +21,12 @@ const newPhone = () => '0111' + String(Date.now() % 100000).padStart(5, '0') + S
 
 async function registered() {
   const phone = newPhone()
-  await E.register({ full_name: 'سارة أحمد', phone, email: null, password: 'password1', parent_name: 'أحمد', parent_phone: '01099999999', teachers: new Map([[w.subject.id, w.t1.id]]) })
+  await E.register({ full_name: 'Sara Ahmed', phone, email: null, password: 'password1', parent_name: 'Ahmed', parent_phone: '01099999999', teachers: new Map([[w.subject.id, w.t1.id]]) })
   const [u] = await sql`SELECT u.id, e.id AS enrollment FROM users u JOIN enrollments e ON e.student_id = u.id WHERE phone = ${'+2' + phone}`
   return { id: u.id as number, enrollment: u.enrollment as number, phone }
 }
 
-test('تسجيل، تفعيل، إيقاف بعد 3 أيام سماح، وفتح فوري مع الدفع', async () => {
+test('sign up, activate, pause after 3 grace days, and reopen immediately on payment', async () => {
   const s = await registered()
   expect(await access(s.id)).toBe('pending')
   const act = { ...PAY, total_piastres: 1_000_001, paid_at: new Date(), second_due_on: await today() }
@@ -50,7 +50,7 @@ test('تسجيل، تفعيل، إيقاف بعد 3 أيام سماح، وفتح
   await expect(E.reversePayment(p.id, w.staff.id)).rejects.toThrow()
 })
 
-test('تنبيه الدفع قبل الميعاد بأسبوع ومرة واحدة', async () => {
+test('payment reminder one week before, sent once', async () => {
   const s = await registered()
   await E.activate(s.enrollment, w.staff.id, { ...PAY, total_piastres: 1000, paid_piastres: 500, paid_at: new Date(), second_due_on: await today(8) })
   const count = async () => (await sql`SELECT 1 FROM notifications WHERE user_id = ${s.id} AND kind = 'payment_reminder'`).length
@@ -62,9 +62,9 @@ test('تنبيه الدفع قبل الميعاد بأسبوع ومرة واحد
   expect(await count()).toBe(1)
 })
 
-test('جهازين بس للطالب، ومسح جهاز بيقفل جلسته، والتخمين بيقف بعد 5', async () => {
+test('two devices per student, removing one ends its session, and guessing stops after 5', async () => {
   const s = await registered()
-  const login = (deviceToken?: string, password = 'password1') => Auth.login({ phone: s.phone, password, deviceToken, deviceLabel: 'x' })
+  const login = (deviceToken?: string, password = 'password1') => Auth.login({ login: s.phone, password, deviceToken, deviceLabel: 'x' })
   const a = await login()
   await login()
   expect((await login(a.deviceToken)).deviceToken).toBeUndefined()
@@ -77,47 +77,47 @@ test('جهازين بس للطالب، ومسح جهاز بيقفل جلسته،
   await expect(login()).rejects.toMatchObject({ code: 'rate_limited' })
 })
 
-test('لينك كلمة السر مرة واحدة', async () => {
-  const path = await E.createMember({ role: 'teacher', full_name: 'م', phone: newPhone(), email: null }, w.staff.id)
+test('password link works once', async () => {
+  const path = await E.createMember({ role: 'teacher', full_name: 'x', phone: newPhone(), email: null }, w.staff.id)
   const token = path.split('/').pop()!
   await Auth.setPassword(token, 'password2')
   await expect(Auth.setPassword(token, 'password3')).rejects.toThrow()
 })
 
-test('تغيير المدرس مرة واحدة وفي أول أسبوع بس', async () => {
+test('switching teacher once, in the first week only', async () => {
   const s = await student(w)
   const me = { id: s.id, role: 'student' }
-  await expect(E.changeTeacher(s.enrollment, w.subject.id, w.t2.id, me)).rejects.toThrow('خلصت')
+  await expect(E.changeTeacher(s.enrollment, w.subject.id, w.t2.id, me)).rejects.toThrow('has ended')
   await sql`UPDATE cohorts SET starts_on = (now() AT TIME ZONE 'Africa/Cairo')::date - 6 WHERE id = ${w.cohort.id}`
   await E.changeTeacher(s.enrollment, w.subject.id, w.t2.id, me)
-  await expect(E.changeTeacher(s.enrollment, w.subject.id, w.t1.id, me)).rejects.toThrow('مرة واحدة')
+  await expect(E.changeTeacher(s.enrollment, w.subject.id, w.t1.id, me)).rejects.toThrow('only do it once')
   await expect(R.assertTeacherOf(w.t1.id, s.id, w.cohort.id)).rejects.toMatchObject({ code: 'not_found' })
   await R.assertTeacherOf(w.t2.id, s.id, w.cohort.id)
   await E.changeTeacher(s.enrollment, w.subject.id, w.t1.id, { id: w.staff.id, role: 'staff' })
 })
 
-test('السؤال بيروح للأساسي حتى على حصة التاني، ورد الفريق مش بيوقف الساعة', async () => {
+test('a question goes to the main teacher even on another teacher’s class, and a team reply does not stop the clock', async () => {
   const s = await student(w, w.t2)
   const session = await taught(w, 0, w.t1)
-  await QA.ask(session, s, 'ليه؟', null)
+  await QA.ask(session, s, 'Why?', null)
   const [q] = await QA.teacherQuestions(w.t2.id, true)
-  expect(q.body).toBe('ليه؟')
+  expect(q.body).toBe('Why?')
   await expect(QA.reply(q.id, w.t1, 'x', null)).rejects.toMatchObject({ code: 'not_found' })
-  await QA.reply(q.id, w.staff, 'رد الفريق', null)
+  await QA.reply(q.id, w.staff, 'Team reply', null)
   expect((await QA.teacherQuestions(w.t2.id, true)).length).toBe(1)
-  await QA.reply(q.id, w.t2, 'رد المدرس', null)
+  await QA.reply(q.id, w.t2, 'Teacher reply', null)
   expect((await QA.teacherQuestions(w.t2.id, true)).length).toBe(0)
   const other = await student(w)
   const [seen] = await QA.sessionQuestions(session, other)
-  expect([seen.student, seen.student_id, seen.replies.length]).toEqual(['طالب', 0, 2])
+  expect([seen.student, seen.student_id, seen.replies.length]).toEqual(['A student', 0, 2])
 })
 
-test('دورة الحصة: مفيش بداية من غير لينك، والنهاية بتفتح الامتحان وتنبه مرة واحدة', async () => {
+test('class cycle: no start without a link, and ending it opens the quiz and notifies once', async () => {
   const s = await student(w)
   const start = new Date(), end = new Date(Date.now() + 7200000)
   const base = { cohort_id: w.cohort.id, lesson_id: w.lessons[0].id, start, end }
   const a = await S.saveSession({ ...base, teacher_id: w.t1.id, youtube: null }, w.staff.id)
-  await expect(S.startSession(a, w.staff.id)).rejects.toThrow('يوتيوب')
+  await expect(S.startSession(a, w.staff.id)).rejects.toThrow('YouTube')
   await S.saveSession({ ...base, id: a, teacher_id: w.t1.id, youtube: 'https://youtu.be/dQw4w9WgXcQ' }, w.staff.id)
   await S.startSession(a, w.staff.id)
   await S.sessionHeartbeat(a, s)
@@ -137,7 +137,7 @@ test('دورة الحصة: مفيش بداية من غير لينك، والنه
   await expect(S.startPlayback(a, s)).rejects.toMatchObject({ code: 'access_closed' })
 })
 
-test('الطالب رقم 31 بترتيب الدفع، حتى بعد إلغاء دفعة', async () => {
+test('student number 31 by payment order, even after a reversal', async () => {
   const list: number[] = []
   for (let i = 0; i < 33; i++) {
     const s = await student(w)
@@ -154,7 +154,7 @@ test('الطالب رقم 31 بترتيب الدفع، حتى بعد إلغاء 
   await expect(R.issueStatement(w.cohort.id, w.t1.id, '2027-01-01', '2100-01-01', w.staff.id)).rejects.toThrow()
 })
 
-test('تقارير الفريق والمدرس وولي الأمر', async () => {
+test('admin, teacher and parent reports', async () => {
   await taught(w, 0, w.t1, 50)
   await taught(w, 1)
   await taught(w, 2)
@@ -167,7 +167,7 @@ test('تقارير الفريق والمدرس وولي الأمر', async () =>
   for (const s of students) await solve(s.id, e, 0, 10)
   const late = await R.lateStudents(w.cohort.id)
   expect(late.length).toBe(5)
-  expect(late[0].missing).toBe('الصعب')
+  expect(late[0].missing).toBe('Hard quiz')
   expect((await R.hardQuestions(w.t1.id, w.cohort.id)).length).toBeGreaterThan(0)
   expect(await R.hardQuestions(w.t2.id, w.cohort.id)).toEqual([])
   expect((await R.teacherStudents(w.t1.id, w.cohort.id)).length).toBe(5)
@@ -179,11 +179,11 @@ test('تقارير الفريق والمدرس وولي الأمر', async () =>
 })
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0])
-test('الإكسل: كل الأخطاء بالصف، وبعد التصليح يترفع، وإعادة الرفع مش بتكرر', async () => {
+test('Excel: every error by row, then upload once fixed, and re-uploading does not duplicate', async () => {
   const [subject, , ] = w.lessons[0].code.split('-')
   const chapter = subject + '-01'
   const row = (code: string, o: Record<string, string> = {}) => {
-    const base: Record<string, string> = { code, subject, chapter, lesson: w.lessons[0].code, topic: 'نقطة', level: 'easy', pool: '', source: 'x', stem: 'What is $x^2$?', option_1: 'a', option_2: 'b', option_3: 'c', option_4: 'd', option_5: 'e', answer: '2', explanation: '$\\ce{H2O}$', image: '' }
+    const base: Record<string, string> = { code, subject, chapter, lesson: w.lessons[0].code, topic: 'topic', level: 'easy', pool: '', source: 'x', stem: 'What is $x^2$?', option_1: 'a', option_2: 'b', option_3: 'c', option_4: 'd', option_5: 'e', answer: '2', explanation: '$\\ce{H2O}$', image: '' }
     return Bank.COLUMNS.map((c) => ({ ...base, ...o })[c])
   }
   const c = 'IMP' + w.cohort.id
@@ -204,11 +204,11 @@ test('الإكسل: كل الأخطاء بالصف، وبعد التصليح ي�
   const again = await Bank.previewImport(await file([row(c + '-1')]), null, w.staff.id)
   expect((await Bank.getImport(again)).report).toMatchObject({ added: 0, same: 1, changed: 0 })
   const [q] = await Bank.searchQuestions({ q: c + '-1' })
-  await Bank.reviseQuestion(q.id, { stem: 'new', options: ['1', '2', '3', '4', '5'], explanation: 'e', topic: 'نقطة', level: 'easy' }, w.staff.id)
+  await Bank.reviseQuestion(q.id, { stem: 'new', options: ['1', '2', '3', '4', '5'], explanation: 'e', topic: 'topic', level: 'easy' }, w.staff.id)
   expect((await sql`SELECT version, retired_at IS NULL AS live FROM questions WHERE code = ${c + '-1'} ORDER BY version`).map((r) => [r.version, r.live])).toEqual([[1, false], [2, true]])
 })
 
-test('النص آمن، والمعادلات بتترسم', () => {
+test('text is safe and formulas render', () => {
   expect(renderText('<img onerror=x> $x<1$ \\$5')).toMatch(/&lt;img onerror=x&gt;.*katex.* \$5/)
   expect(renderText('$\\href{javascript:alert(1)}{x}$')).not.toContain('href="javascript')
   expect(() => renderText('a $b', { strict: true })).toThrow()

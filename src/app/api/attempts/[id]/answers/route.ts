@@ -11,6 +11,6 @@ const Body = z.object({
 
 export const PUT = api(async (user, id, req) => {
   const body = Body.safeParse(await req.json().catch(() => null))
-  if (!body.success) throw invalid('الإجابات مش مظبوطة.')
+  if (!body.success) throw invalid('The answers are not valid.')
   return saveAnswers(user.id, id, body.data.answers)
 })

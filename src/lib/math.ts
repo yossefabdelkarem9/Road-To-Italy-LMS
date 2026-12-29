@@ -16,6 +16,6 @@ export function renderText(text: string, opts: { strict?: boolean } = {}): strin
     last = m.index + m[0].length
   }
   const rest = text.slice(last)
-  if (opts.strict && rest.replaceAll('\\$', '').includes('$')) throw new Error('علامة $ من غير قفلة')
+  if (opts.strict && rest.replaceAll('\\$', '').includes('$')) throw new Error('A $ sign without a closing one')
   return (out + escape(rest)).replace(/\n/g, '<br>')
 }

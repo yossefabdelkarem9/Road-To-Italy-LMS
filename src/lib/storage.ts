@@ -40,7 +40,7 @@ export async function load(key: string) {
 export async function fromForm(form: FormData, name: string, maxMb: number) {
   const f = form.get(name)
   if (!(f instanceof File) || f.size === 0) return null
-  if (f.size > maxMb * 1024 * 1024) throw invalid(`الملف أكبر من ${maxMb}MB.`)
+  if (f.size > maxMb * 1024 * 1024) throw invalid(`The file is larger than ${maxMb}MB.`)
   return { name: f.name, data: new Uint8Array(await f.arrayBuffer()) }
 }
 
@@ -48,6 +48,6 @@ export async function saveImage(form: FormData, name: string) {
   const f = await fromForm(form, name, 5)
   if (!f) return null
   const type = sniff(f.data)
-  if (!type || !isImage(type)) throw invalid('الصورة لازم تكون PNG أو JPG أو WebP.')
+  if (!type || !isImage(type)) throw invalid('The image must be a PNG, JPG or WebP.')
   return save('images', f.data, type)
 }

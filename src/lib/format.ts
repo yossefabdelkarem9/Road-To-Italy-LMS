@@ -1,9 +1,9 @@
 const TZ = 'Africa/Cairo'
-const LOCALE = 'ar-EG-u-nu-latn'
+const LOCALE = 'en-GB'
 
 const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALE, { timeZone: TZ, ...o })
-const dateTimeF = fmt({ weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
-const timeF = fmt({ hour: 'numeric', minute: '2-digit' })
+const dateTimeF = fmt({ weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+const timeF = fmt({ hour: 'numeric', minute: '2-digit', hour12: true })
 const dayF = fmt({ weekday: 'long', day: 'numeric', month: 'long' })
 const dateF = new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -25,23 +25,18 @@ export function cairoInput(d: Date | null) {
 }
 
 export const egp = (piastres: number) =>
-  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(piastres / 100) + ' ج.م'
+  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(piastres / 100) + ' EGP'
 
-/** 415 ← 41.5 (علامة السالب قدام الرقم حتى جوه نص عربي) */
-export const score = (tenths: number) => '\u2066' + String(tenths / 10).replace('-', '\u2212') + '\u2069'
+/** 415 ← 41.5 */
+export const score = (tenths: number) => String(tenths / 10).replace('-', '\u2212')
 export const percent = (tenths: number, max: number) => (max ? Math.max(0, Math.round((tenths / max) * 100)) : 0)
 
 export function duration(seconds: number) {
   const m = Math.round(seconds / 60)
-  if (m < 60) return `${m} دقيقة`
+  if (m < 60) return `${m} min`
   const h = Math.floor(m / 60)
-  return m % 60 ? `${h} س و${m % 60} د` : `${h} س`
+  return m % 60 ? `${h} h ${m % 60} m` : `${h} h`
 }
 
-/** العدد مع المعدود: count(3, 'سؤال', 'سؤالين', 'أسئلة') */
-export function count(n: number, one: string, two: string, few: string) {
-  if (n === 1) return one
-  if (n === 2) return two
-  const r = n % 100
-  return r >= 3 && r <= 10 ? `${n} ${few}` : `${n} ${one}`
-}
+/** count(3, 'question', 'questions') */
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

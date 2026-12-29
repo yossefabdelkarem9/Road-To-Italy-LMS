@@ -12,6 +12,6 @@ export default async function StudentPage({ params }: PageProps<'/teacher/studen
   const mine = new Set((await primaryTeachers((await studentEnrollment(s.id)).id)).filter((p) => p.teacher_id === user.id).map((p) => p.subject_id))
   const [scores, weak, acc] = await Promise.all([studentScores(s.id, cohort.id, user.id), weakTopics(s.id, cohort.id), subjectAccuracy(s.id, cohort.id)])
   return <Page title={s.full_name}>
-    <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0"><Section title="المستوى"><Accuracy rows={acc.filter((r) => mine.has(r.subject_id))} /></Section><Section title="نقط الضعف"><Weak rows={weak.filter((r) => mine.has(r.subject_id))} /></Section></div>
-    <Section title="الدرجات"><Scores rows={scores} /></Section></Page>
+    <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0"><Section title="Level"><Accuracy rows={acc.filter((r) => mine.has(r.subject_id))} /></Section><Section title="Weak topics"><Weak rows={weak.filter((r) => mine.has(r.subject_id))} /></Section></div>
+    <Section title="Scores"><Scores rows={scores} /></Section></Page>
 }

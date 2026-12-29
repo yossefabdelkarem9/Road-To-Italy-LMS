@@ -17,27 +17,31 @@ export function normalizePhone(input: string): string {
   if (p.startsWith('00')) p = '+' + p.slice(2)
   if (/^01[0125]\d{8}$/.test(p)) p = '+2' + p
   if (!/^\+[1-9]\d{7,14}$/.test(p) || (p.startsWith('+20') && !/^\+201[0125]\d{8}$/.test(p)))
-    throw invalid('رقم الموبايل مش مظبوط. اكتبه زي 01012345678، ولو بره مصر ابدأ بـ+ وكود الدولة.')
+    throw invalid('The mobile number is not valid. Write it like 01012345678, or start with + and the country code if you are outside Egypt.')
   return p
 }
 
 export function checkPassword(p: string) {
-  if (p.length < 8) throw invalid('كلمة السر لازم تكون 8 حروف أو أكتر.')
-  if (p.length > 200) throw invalid('كلمة السر طويلة جدًا.')
+  if (p.length < 8) throw invalid('The password must be 8 characters or more.')
+  if (p.length > 200) throw invalid('The password is too long.')
 }
 
-const WRONG = 'رقم الموبايل أو كلمة السر غلط.'
+const WRONG = 'Wrong login details or password.'
 let dummyHash: Promise<string> | undefined
 
-export async function login(input: { phone: string; password: string; deviceToken?: string; deviceLabel: string }) {
-  const phone = normalizePhone(input.phone)
+/** إيميل أو رقم موبايل */
+export async function login(input: { login: string; password: string; deviceToken?: string; deviceLabel: string }) {
+  const typed = input.login.trim()
+  const byEmail = typed.includes('@')
+  const [user] = await sql<{ id: number; role: Role; phone: string; password_hash: string | null; disabled_at: Date | null }[]>`
+    SELECT id, role, phone, password_hash, disabled_at FROM users WHERE ${byEmail ? sql`lower(email) = ${typed.toLowerCase()}` : sql`phone = ${normalizePhone(typed)}`}`
+  // نفس العداد لو جرب بالإيميل وبعده بالرقم
+  const phone = user?.phone ?? (byEmail ? typed.toLowerCase().slice(0, 200) : normalizePhone(typed))
   const [{ n }] = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM login_failures WHERE phone = ${phone} AND at > now() - interval '15 minutes'`
-  if (n >= 5) throw new AppError('rate_limited', 'محاولات كتير غلط. استنى 15 دقيقة وجرب تاني.')
+  if (n >= 5) throw new AppError('rate_limited', 'Too many wrong attempts. Wait 15 minutes and try again.')
 
-  const [user] = await sql<{ id: number; role: Role; password_hash: string | null; disabled_at: Date | null }[]>`
-    SELECT id, role, password_hash, disabled_at FROM users WHERE phone = ${phone}`
-  // نفس الوقت تقريبًا سواء الرقم موجود أو لأ
+  // نفس الوقت تقريبًا سواء الحساب موجود أو لأ
   const ok = await verify(user?.password_hash ?? (await (dummyHash ??= hash('x'))), input.password)
   if (!user?.password_hash || !ok || user.disabled_at) {
     await sql`INSERT INTO login_failures (phone) VALUES (${phone})`
@@ -61,7 +65,7 @@ async function openSession(userId: number, role: Role, deviceToken: string | und
       const active = await t<{ id: number }[]>`SELECT id FROM devices WHERE user_id = ${userId} AND revoked_at IS NULL ORDER BY last_seen_at`
       if (active.length >= 2) {
         if (role === 'student')
-          throw new AppError('device_limit_reached', 'حسابك شغال على جهازين بالفعل. ادخل من واحد منهم، أو كلم الفريق يمسح جهاز قديم.')
+          throw new AppError('device_limit_reached', 'Your account is already in use on two devices. Log in from one of them, or ask the team to remove an old one.')
         await revoke(t, active[0].id, userId)
       }
       freshToken = newToken()
@@ -121,7 +125,7 @@ export async function setPassword(token: string, password: string) {
   await tx(async (t) => {
     const [l] = await t<{ user_id: number }[]>`UPDATE password_links SET used_at = now()
       WHERE token_hash = ${digest(token)} AND used_at IS NULL AND expires_at > now() RETURNING user_id`
-    if (!l) throw invalid('اللينك ده خلص أو اتستخدم قبل كده. اطلب لينك جديد من الفريق.')
+    if (!l) throw invalid('This link has expired or was already used. Ask the team for a new one.')
     const [u] = await t<{ phone: string }[]>`UPDATE users SET password_hash = ${hashed} WHERE id = ${l.user_id} RETURNING phone`
     await t`DELETE FROM auth_sessions WHERE user_id = ${l.user_id}`
     await t`DELETE FROM login_failures WHERE phone = ${u.phone}`
@@ -130,11 +134,11 @@ export async function setPassword(token: string, password: string) {
 
 /** اسم مفهوم للجهاز من الـ user agent */
 export function deviceLabel(ua: string) {
-  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'أندرويد'
-    : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'جهاز'
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Device'
   const browser = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
-    : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'متصفح'
-  return `${browser} على ${os}`
+    : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser'
+  return `${browser} on ${os}`
 }
 
 /** متصفح جوه واتساب أو فيسبوك: الدخول منه بيضيع جهاز من الاتنين */

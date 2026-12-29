@@ -26,7 +26,7 @@ export function parseRows(rows: unknown[][], lessons: LessonRef[], images: Set<s
   const errors: RowError[] = []
   const header = (rows[0] ?? []).map((h) => String(h ?? '').trim().toLowerCase())
   const index = Object.fromEntries(COLUMNS.map((c) => [c, header.indexOf(c)])) as Record<(typeof COLUMNS)[number], number>
-  for (const c of [...REQUIRED, 'topic' as const]) if (index[c] < 0) errors.push({ row: 1, column: c, message: 'العمود ده ناقص' })
+  for (const c of [...REQUIRED, 'topic' as const]) if (index[c] < 0) errors.push({ row: 1, column: c, message: 'This column is missing' })
   if (errors.length) return { rows: [], errors }
 
   const byCode = new Map(lessons.map((l) => [l.code, l]))
@@ -38,40 +38,40 @@ export function parseRows(rows: unknown[][], lessons: LessonRef[], images: Set<s
     if (COLUMNS.every((c) => get(c) === '')) return
     const before = errors.length
     const fail = (column: string, message: string) => errors.push({ row, column, message })
-    for (const c of REQUIRED) if (get(c) === '') fail(c, 'فاضي')
+    for (const c of REQUIRED) if (get(c) === '') fail(c, 'Blank')
 
     const code = get('code').toUpperCase()
-    if (code && !/^[A-Z0-9][A-Z0-9_-]*$/.test(code)) fail('code', 'حروف إنجليزي وأرقام وشرطة بس')
-    if (seen.has(code)) fail('code', `مكرر مع صف ${seen.get(code)}`)
+    if (code && !/^[A-Z0-9][A-Z0-9_-]*$/.test(code)) fail('code', 'English letters, numbers and dashes only')
+    if (seen.has(code)) fail('code', `Repeats row ${seen.get(code)}`)
     else if (code) seen.set(code, row)
 
     const lesson = byCode.get(get('lesson').toUpperCase())
-    if (get('lesson') && !lesson) fail('lesson', 'مفيش درس بالكود ده')
-    if (lesson && get('chapter').toUpperCase() !== lesson.chapter) fail('chapter', `الدرس ده في شابتر ${lesson.chapter}`)
-    if (lesson && get('subject').toUpperCase() !== lesson.subject) fail('subject', `الدرس ده في مادة ${lesson.subject}`)
+    if (get('lesson') && !lesson) fail('lesson', 'No lesson has this code')
+    if (lesson && get('chapter').toUpperCase() !== lesson.chapter) fail('chapter', `This lesson is in chapter ${lesson.chapter}`)
+    if (lesson && get('subject').toUpperCase() !== lesson.subject) fail('subject', `This lesson is in subject ${lesson.subject}`)
 
     const level = get('level').toLowerCase()
-    if (level && level !== 'easy' && level !== 'hard') fail('level', 'easy أو hard بس')
+    if (level && level !== 'easy' && level !== 'hard') fail('level', 'easy or hard only')
     const pool = get('pool').toLowerCase() || 'practice'
-    if (pool !== 'practice' && pool !== 'full_exam') fail('pool', 'practice أو full_exam أو فاضي')
-    if (pool === 'practice' && get('topic') === '') fail('topic', 'فاضي. النقطة لازمة لأسئلة التدريب')
+    if (pool !== 'practice' && pool !== 'full_exam') fail('pool', 'practice, full_exam or empty')
+    if (pool === 'practice' && get('topic') === '') fail('topic', 'Empty. Practice questions need a topic')
 
     const options = [1, 2, 3, 4, 5].map((k) => get(`option_${k}` as 'option_1'))
     const dup = options.findIndex((o, k) => o !== '' && options.indexOf(o) !== k)
-    if (dup >= 0) fail(`option_${dup + 1}`, 'اختيار متكرر')
+    if (dup >= 0) fail(`option_${dup + 1}`, 'Repeated option')
     const answer = Number(get('answer'))
-    if (get('answer') && !(Number.isInteger(answer) && answer >= 1 && answer <= 5)) fail('answer', 'رقم من 1 لـ5')
+    if (get('answer') && !(Number.isInteger(answer) && answer >= 1 && answer <= 5)) fail('answer', 'A number from 1 to 5')
 
     const math: [string, string][] = [['stem', get('stem')], ['explanation', get('explanation')], ...options.map((o, k): [string, string] => [`option_${k + 1}`, o])]
     for (const [c, text] of math) {
-      try { renderText(text, { strict: true }) } catch (e) { fail(c, 'معادلة مش بتترسم: ' + (e as Error).message.replace('KaTeX parse error: ', '').slice(0, 120)) }
+      try { renderText(text, { strict: true }) } catch (e) { fail(c, 'Formula cannot be displayed: ' + (e as Error).message.replace('KaTeX parse error: ', '').slice(0, 120)) }
     }
     const image = get('image') || null
-    if (image && !images.has(image.toLowerCase())) fail('image', `الصورة ${image} مش موجودة في الـZIP`)
+    if (image && !images.has(image.toLowerCase())) fail('image', `Image ${image} is not in the ZIP`)
     if (errors.length > before) return
     out.push({ code, lesson_id: lesson!.id, topic: get('topic') || null, level: level as Row['level'], pool: pool as Row['pool'], source: get('source'), stem: get('stem'), options, answer, explanation: get('explanation'), image })
   })
-  if (out.length === 0 && errors.length === 0) errors.push({ row: 2, column: 'code', message: 'الملف مفيهوش أسئلة' })
+  if (out.length === 0 && errors.length === 0) errors.push({ row: 2, column: 'code', message: 'The file has no questions' })
   return { rows: out, errors }
 }
 
@@ -83,8 +83,8 @@ export function readImages(zip: Uint8Array): Map<string, { data: Uint8Array; typ
     filter: (f) => {
       if (!/\.(png|jpe?g|webp)$/i.test(f.name) || f.name.includes('__MACOSX')) return false
       total += f.originalSize
-      if (f.originalSize > MAX_IMAGE) throw invalid(`الصورة ${path.basename(f.name)} أكبر من 5MB.`)
-      if (total > 300 * 1024 * 1024) throw invalid('الصور كلها أكبر من 300MB.')
+      if (f.originalSize > MAX_IMAGE) throw invalid(`Image ${path.basename(f.name)} is larger than 5MB.`)
+      if (total > 300 * 1024 * 1024) throw invalid('All images together are larger than 300MB.')
       return true
     },
   })
@@ -110,11 +110,11 @@ const unchanged = (a: Row, b: Existing) => sameText(a, b) && !a.image && !b.imag
 
 async function readUpload(sheet: Uint8Array, zip: Uint8Array | null) {
   let rows: unknown[][]
-  try { rows = (await readSheet(Buffer.from(sheet))) as unknown[][] } catch { throw invalid('الملف ده مش إكسل سليم (.xlsx).') }
-  if (rows.length > 10_001) throw invalid('أقصى حاجة 10,000 سؤال في الملف الواحد.')
+  try { rows = (await readSheet(Buffer.from(sheet))) as unknown[][] } catch { throw invalid('This is not a valid Excel file (.xlsx).') }
+  if (rows.length > 10_001) throw invalid('10,000 questions per file at most.')
   let images: ReturnType<typeof readImages> = new Map()
   if (zip) {
-    try { images = readImages(zip) } catch (e) { throw e instanceof Error && 'code' in e && e.code === 'invalid' ? e : invalid('ملف الصور مش ZIP سليم.') }
+    try { images = readImages(zip) } catch (e) { throw e instanceof Error && 'code' in e && e.code === 'invalid' ? e : invalid('The image file is not a valid ZIP.') }
   }
   const lessons = await sql<LessonRef[]>`SELECT l.id, l.code, c.code AS chapter, s.code AS subject FROM lessons l JOIN chapters c ON c.id = l.chapter_id JOIN subjects s ON s.id = c.subject_id`
   return { ...parseRows(rows, lessons, new Set(images.keys())), images, lessons }
@@ -148,9 +148,9 @@ export async function commitImport(id: number, by: number) {
   if (!imp) throw notFound()
   const sheet = await load(imp.storage_key)
   const zip = imp.images_key ? await load(imp.images_key) : null
-  if (!sheet) throw invalid('الملف الأصلي مش موجود. ارفعه تاني.')
+  if (!sheet) throw invalid('The original file is missing. Upload it again.')
   const { rows, errors, images } = await readUpload(sheet, zip)
-  if (errors.length) throw invalid('الملف فيه أخطاء. صلحها وارفعه تاني.')
+  if (errors.length) throw invalid('The file has errors. Fix them and upload it again.')
   const keys = new Map<string, string>()
   for (const name of new Set(rows.flatMap((r) => (r.image ? [r.image.toLowerCase()] : [])))) {
     const img = images.get(name)!
@@ -158,7 +158,7 @@ export async function commitImport(id: number, by: number) {
   }
   return tx(async (t) => {
     const [lock] = await t`UPDATE question_imports SET committed_at = now() WHERE id = ${id} AND committed_at IS NULL RETURNING id`
-    if (!lock) throw invalid('الملف ده اتعتمد قبل كده.')
+    if (!lock) throw invalid('This file was already approved.')
     await t`SELECT pg_advisory_xact_lock(7003)`
     const old = new Map((await existing(t, rows.map((r) => r.code))).map((q) => [q.code, q]))
     let saved = 0
@@ -204,12 +204,12 @@ export async function getQuestion(id: number) {
 
 export async function reviseQuestion(id: number, input: { stem: string; options: string[]; explanation: string; topic: string | null; level: 'easy' | 'hard' }, by: number) {
   for (const x of [input.stem, input.explanation, ...input.options]) {
-    if (!x) throw invalid('مفيش خانة ينفع تبقى فاضية.')
-    try { renderText(x, { strict: true }) } catch { throw invalid(`فيه معادلة مش بتترسم: ${x.slice(0, 60)}`) }
+    if (!x) throw invalid('No field can be empty.')
+    try { renderText(x, { strict: true }) } catch { throw invalid(`A formula cannot be displayed: ${x.slice(0, 60)}`) }
   }
-  if (new Set(input.options).size !== 5) throw invalid('فيه اختيار متكرر.')
+  if (new Set(input.options).size !== 5) throw invalid('An option is repeated.')
   const q = await getQuestion(id)
-  if (q.pool === 'practice' && !input.topic) throw invalid('اكتب النقطة.')
+  if (q.pool === 'practice' && !input.topic) throw invalid('Enter the topic.')
   return tx(async (t) => {
     const newId = await writeQuestion(t, { ...input, code: q.code, lesson_id: q.lesson_id, pool: q.pool as Row['pool'], source: q.source, answer: q.answer, image_key: q.image_key }, null)
     await audit(t, by, 'question.revise', 'questions', newId, { code: q.code })
@@ -219,7 +219,7 @@ export async function reviseQuestion(id: number, input: { stem: string; options:
 
 export const retireQuestion = (id: number, by: number) => tx(async (t) => {
   const [used] = await t`SELECT 1 FROM full_exam_questions f JOIN exams e ON e.id = f.exam_id WHERE f.question_id = ${id} AND e.closes_at > now()`
-  if (used) throw invalid('السؤال ده في شامل جاي. ولّد النموذج من جديد الأول.')
+  if (used) throw invalid('This question is in an upcoming full mock. Generate that paper again first.')
   await t`UPDATE questions SET retired_at = now() WHERE id = ${id}`
   await audit(t, by, 'question.retire', 'questions', id)
 })
@@ -235,7 +235,7 @@ export const searchQuestions = (f: { q?: string; lessonId?: number; pool?: strin
 /** المستهدف لكل درس: 15 سهل و30 صعب (البسيط والصعب ومحاولة تانية نصها جديد) */
 export const TARGET = { easy: 15, hard: 30 }
 export const lessonCoverage = () => sql<{ id: number; code: string; title: string; subject: string; easy: number; hard: number; full: number; next: Date | null }[]>`
-  SELECT l.id, l.code, l.title, s.name_ar AS subject,
+  SELECT l.id, l.code, l.title, s.name AS subject,
     count(q.id) FILTER (WHERE q.pool = 'practice' AND q.level = 'easy')::int AS easy, count(q.id) FILTER (WHERE q.pool = 'practice' AND q.level = 'hard')::int AS hard,
     count(q.id) FILTER (WHERE q.pool = 'full_exam')::int AS full,
     (SELECT min(cs.scheduled_start) FROM class_sessions cs WHERE cs.lesson_id = l.id AND cs.status IN ('scheduled', 'live')) AS next

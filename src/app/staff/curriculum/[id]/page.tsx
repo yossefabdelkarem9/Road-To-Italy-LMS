@@ -3,9 +3,10 @@ import * as A from '@/app/actions/staff'
 import { ActionForm } from '@/components/action-form'
 import { Fold, Input, Page, Section, Tag } from '@/components/ui'
 import { cohortContext } from '@/lib/staff'
+import { coversText } from '@/modules/courses'
 import { curriculumTree, lessonFiles, listSubjects } from '@/modules/curriculum'
 
-const Fields = ({ code, title }: { code?: string; title?: string }) => <><Input label="الاسم" name="title" defaultValue={title} required /><Input label="الكود" name="code" dir="ltr" defaultValue={code} required /></>
+const Fields = ({ code, title }: { code?: string; title?: string }) => <><Input label="Name" name="title" defaultValue={title} required /><Input label="Code" name="code" defaultValue={code} required /></>
 export default async function SubjectPage({ params }: PageProps<'/staff/curriculum/[id]'>) {
   const { cohort } = await cohortContext('staff')
   const id = Number((await params).id)
@@ -13,12 +14,14 @@ export default async function SubjectPage({ params }: PageProps<'/staff/curricul
   if (!s) notFound()
   const tree = await curriculumTree(id, cohort.id)
   const files = new Map(await Promise.all(tree.flatMap((c) => c.lessons).map(async (l) => [l.id, await lessonFiles(l.id, cohort.id)] as const)))
-  return <Page title={s.name_ar}>
-    {tree.map((c) => <Section key={c.id} title={c.title} note={<bdi dir="ltr">{c.code}</bdi>}>
-      <ul className="divide-y divide-line border-y border-line">{c.lessons.map((l) => <li key={l.id}><details><summary className="flex flex-wrap items-center justify-between gap-2 py-3"><span>{l.title} <bdi dir="ltr" className="text-sm text-soft">{l.code}</bdi></span><Tag tone={l.files ? 'green' : 'amber'}>{l.files ? 'الملف مرفوع' : 'من غير ملف'}</Tag></summary><div className="grid gap-5 pb-5 lg:grid-cols-2">
-        <div className="grid content-start gap-3"><h3>ملفات المذاكرة</h3>{files.get(l.id)!.map((f) => <div key={f.id} className="flex items-center justify-between gap-3"><a className="link" href={`/api/files/${f.id}`} target="_blank">{f.title}</a><ActionForm action={A.removeFileAction} submit="شيل" button="btn btn-line btn-sm" hidden={{ file: f.id }} confirm="الملف هيختفي من عند الطلبة. متأكد؟" /></div>)}
-          <ActionForm action={A.uploadFileAction} submit="ارفع" button="btn btn-line" hidden={{ lesson: l.id }} reset><Input label="اسم الملف" name="title" defaultValue={`ملف ${l.title}`} required /><Input label="PDF" name="file" type="file" accept="application/pdf" hint="لحد 50MB" required /></ActionForm></div>
-        <div className="grid content-start gap-3"><h3>الدرس</h3><ActionForm action={A.lessonAction} submit="احفظ" button="btn btn-line" hidden={{ id: l.id, chapter: c.id }}><Fields code={l.code} title={l.title} /></ActionForm></div></div></details></li>)}</ul>
-      <div className="flex flex-wrap gap-x-8 gap-y-2"><Fold title="ضيف درس"><ActionForm action={A.lessonAction} submit="ضيف" hidden={{ chapter: c.id }} reset><Fields code={`${c.code}-${String(c.lessons.length + 1).padStart(2, '0')}`} /></ActionForm></Fold><Fold title="عدّل الشابتر"><ActionForm action={A.chapterAction} submit="احفظ" hidden={{ id: c.id, subject: id }}><Fields code={c.code} title={c.title} /></ActionForm></Fold></div></Section>)}
-    <Section title="شابتر جديد"><ActionForm action={A.chapterAction} submit="ضيف الشابتر" hidden={{ subject: id }} reset className="grid gap-4 sm:grid-cols-2"><Fields code={`${s.code}-${String(tree.length + 1).padStart(2, '0')}`} /></ActionForm></Section></Page>
+  return <Page title={s.name}>
+    {tree.map((c, i) => <Section key={c.id} title={`Chapter ${i + 1}: ${c.title}`} note={c.code}>
+      <ul className="divide-y divide-line border-y border-line">{c.lessons.map((l) => <li key={l.id}><details><summary className="flex flex-wrap items-center justify-between gap-2 py-3"><span>{l.title} <bdi className="text-sm text-soft">{l.code}</bdi></span><Tag tone={l.files ? 'green' : 'amber'}>{l.files ? 'File uploaded' : 'No file'}</Tag></summary><div className="grid gap-5 pb-5 lg:grid-cols-2">
+        <div className="grid content-start gap-3"><h3>Study files</h3>{files.get(l.id)!.map((f) => <div key={f.id} className="flex items-center justify-between gap-3"><a className="link" href={`/api/files/${f.id}`} target="_blank">{f.title}</a><ActionForm action={A.removeFileAction} submit="Remove" button="btn btn-line btn-sm" hidden={{ file: f.id }} confirm="Students will no longer see this file. Are you sure?" /></div>)}
+          <ActionForm action={A.uploadFileAction} submit="Upload" button="btn btn-line" hidden={{ lesson: l.id }} reset><Input label="File name" name="title" defaultValue={`${l.title}`} required /><Input label="PDF" name="file" type="file" accept="application/pdf" hint="Up to 50MB" required /></ActionForm></div>
+        <div className="grid content-start gap-3"><h3>Lesson</h3><ActionForm action={A.lessonAction} submit="Save" button="btn btn-line" hidden={{ id: l.id, chapter: c.id }}><Fields code={l.code} title={l.title} /></ActionForm></div></div></details></li>)}</ul>
+      <div className="flex flex-wrap gap-x-8 gap-y-2"><Fold title="Add a lesson"><ActionForm action={A.lessonAction} submit="Add" hidden={{ chapter: c.id }} reset><Fields code={`${c.code}-${String(c.lessons.length + 1).padStart(2, '0')}`} /></ActionForm></Fold><Fold title="Edit chapter"><ActionForm action={A.chapterAction} submit="Save" hidden={{ id: c.id, subject: id }}><Fields code={c.code} title={c.title} /></ActionForm></Fold></div>
+      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-md px-4 py-3 ${c.checkpoint ? 'bg-sand' : 'bg-paper'}`}><p><b className="font-medium">{c.checkpoint ? 'Cumulative exam after this chapter' : 'No cumulative exam after this chapter'}</b><br /><span className="text-sm text-soft">{c.checkpoint ? `${coversText(i)}. It opens when all of them are taught.` : 'Add one to test everything taught up to here.'}</span></p>
+        <ActionForm action={A.checkpointAction} submit={c.checkpoint ? 'Remove cumulative exam' : 'Add cumulative exam'} button="btn btn-line btn-sm" hidden={{ chapter: c.id, on: c.checkpoint ? 0 : 1 }} /></div></Section>)}
+    <Section title="New chapter"><ActionForm action={A.chapterAction} submit="Add chapter" hidden={{ subject: id }} reset className="grid gap-4 sm:grid-cols-2"><Fields code={`${s.code}-${String(tree.length + 1).padStart(2, '0')}`} /></ActionForm></Section></Page>
 }

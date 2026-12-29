@@ -32,27 +32,27 @@ export default async function Lesson({ params }: PageProps<'/lessons/[id]'>) {
     if (!e || state === 'locked') return null
     const canRetry = p.scores.length === 1 && !p.open_attempt && !e.declined && p.scores[0].score !== p.scores[0].max
     return <>
-      {p.scores.map((s) => <p key={s.id} className="flex flex-wrap items-center gap-3 text-sm"><span>المحاولة {s.number === 1 ? 'الأولى' : 'التانية'}</span><Score value={s.score} max={s.max} /><Link className="link" href={`/attempts/${s.id}/result`}>المراجعة</Link></p>)}
-      {p.open_attempt ? <Link className="btn w-fit" href={`/attempts/${p.open_attempt}`}>كمّل الامتحان</Link>
-        : p.scores.length === 0 ? <><p className="text-sm text-soft">{count(e.question_count, 'سؤال', 'سؤالين', 'أسئلة')} في {duration(e.duration_seconds)}</p><StartExam examId={e.id} label="ابدأ الامتحان" seconds={e.duration_seconds} /></>
-        : canRetry && <StartExam examId={e.id} line label="ابدأ المحاولة التانية" seconds={e.duration_seconds} />}
+      {p.scores.map((s) => <p key={s.id} className="flex flex-wrap items-center gap-3 text-sm"><span>Attempt {s.number}</span><Score value={s.score} max={s.max} /><Link className="link" href={`/attempts/${s.id}/result`}>Review</Link></p>)}
+      {p.open_attempt ? <Link className="btn w-fit" href={`/attempts/${p.open_attempt}`}>Resume exam</Link>
+        : p.scores.length === 0 ? <><p className="text-sm text-soft">{count(e.question_count, 'question', 'questions')} in {duration(e.duration_seconds)}</p><StartExam examId={e.id} label="Start exam" seconds={e.duration_seconds} /></>
+        : canRetry && <StartExam examId={e.id} line label="Start the second attempt" seconds={e.duration_seconds} />}
     </>
   }
 
   return (
     <CoursePlayer lesson={l} studentId={user.id} cohortId={cohort.id}>
       <header className="grid gap-4"><div><p className="text-soft">{l.chapter}</p><h1>{l.title}</h1></div>
-        <div className="flex items-center gap-4"><StepDots states={line.map((s) => s.state)} /><p className="num text-sm text-soft">خلصت {line.filter((s) => s.state === 'done').length} من {line.length} خطوات</p></div></header>
+        <div className="flex items-center gap-4"><StepDots states={line.map((s) => s.state)} /><p className="num text-sm text-soft">{line.filter((s) => s.state === 'done').length} of {line.length} steps</p></div></header>
       <Line>{line.map((s) => (
         <Station key={s.key} state={s.state} title={STEP_NAME[s.key]} icon={ICON[s.key]}>
           {s.state === 'locked' && <p className="text-sm text-soft">{s.hint}</p>}
-          {s.key === 'session' && (sessions.length === 0 ? <p className="text-sm text-soft">الميعاد لسه ماتحددش.</p> : <ul className="grid gap-2 sm:grid-cols-2">{sessions.map((c) => (
-            <li key={c.id}><Link href={`/sessions/${c.id}`} className="flex h-full flex-wrap items-center gap-3 rounded-md border border-line bg-white p-3 text-ink no-underline hover:border-azure"><Icon name="video" className="size-6 text-azure" /><span className="min-w-32 flex-1"><b className="font-medium">{c.teacher}</b><br /><span className="text-sm text-soft">{dateTime(c.scheduled_start)}</span></span>
-              {c.status === 'live' ? <Tag tone="red">لايف دلوقتي</Tag> : c.recording_status === 'ready' ? <Tag tone="green">التسجيل جاهز</Tag> : c.status === 'ended' ? <Tag tone="amber">التسجيل بيتجهز</Tag> : null}</Link></li>))}</ul>)}
+          {s.key === 'session' && (sessions.length === 0 ? <p className="text-sm text-soft">Not scheduled yet.</p> : <ul className="grid gap-2 sm:grid-cols-2">{sessions.map((c) => (
+            <li key={c.id}><Link href={`/sessions/${c.id}`} className="flex h-full flex-wrap items-center gap-3 rounded-md border border-line bg-surface p-3 text-ink no-underline hover:border-azure"><Icon name="video" className="size-6 text-azure" /><span className="min-w-32 flex-1"><b className="font-medium">{c.teacher}</b><br /><span className="text-sm text-soft">{dateTime(c.scheduled_start)}</span></span>
+              {c.status === 'live' ? <Tag tone="red">Live now</Tag> : c.recording_status === 'ready' ? <Tag tone="green">Recording ready</Tag> : c.status === 'ended' ? <Tag tone="amber">Recording in progress</Tag> : null}</Link></li>))}</ul>)}
           {(s.key === 'simple' || s.key === 'hard' || s.key === 'cumulative') && examBody(s.key, s.state)}
-          {s.key === 'file' && s.state !== 'locked' && (files.length === 0 ? <p className="text-sm text-soft">الملف لسه بيترفع. هيظهر هنا أول ما يجهز.</p> : <>
-            <ul className="flex flex-wrap gap-2">{files.map((f) => <li key={f.id}><a className="btn btn-line" href={`/api/files/${f.id}`} target="_blank" rel="noopener">افتح {f.title}</a></li>)}</ul>
-            {!l.studied && <><p className="text-sm text-soft">افتح الملف وذاكره كويس. الصعب بيفتح بعد ما تدوس الزرار.</p><ActionForm action={studiedAction} submit="ذاكرت الملف" hidden={{ lesson: id }} /></>}
+          {s.key === 'file' && s.state !== 'locked' && (files.length === 0 ? <p className="text-sm text-soft">The file is being uploaded. It appears here as soon as it is ready.</p> : <>
+            <ul className="flex flex-wrap gap-2">{files.map((f) => <li key={f.id}><a className="btn btn-line" href={`/api/files/${f.id}`} target="_blank" rel="noopener">Open {f.title}</a></li>)}</ul>
+            {!l.studied && <><p className="text-sm text-soft">Open the file and study it well. The hard quiz unlocks when you press the button.</p><ActionForm action={studiedAction} submit="I studied the file" hidden={{ lesson: id }} /></>}
           </>)}
         </Station>))}
       </Line>

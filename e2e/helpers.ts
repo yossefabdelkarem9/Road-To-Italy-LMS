@@ -15,9 +15,9 @@ const states = new Map<string, State>(existsSync(STATES) ? Object.entries(JSON.p
 
 export async function signIn(page: Page, phone: string, password = PASSWORD) {
   await page.goto('/login')
-  await page.getByLabel('رقم الموبايل').fill(phone)
-  await page.getByLabel('كلمة السر').fill(password)
-  await page.getByRole('button', { name: 'دخول' }).click()
+  await page.getByLabel('Email or mobile number').fill(phone)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Log in' }).click()
 }
 /** صفحة لمستخدم داخل. نفس الجهاز كل مرة، عشان حد الجهازين */
 export async function as(browser: Browser, phone: string, viewport = DESKTOP): Promise<Page> {
@@ -42,6 +42,6 @@ export async function shot(page: Page, name: string) {
 }
 export async function noOverflow(page: Page) {
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(extra, `الصفحة ${page.url()} أعرض من الشاشة`).toBeLessThanOrEqual(0)
+  expect(extra, `Page ${page.url()} is wider than the screen`).toBeLessThanOrEqual(0)
 }
 export const cairoInput = (d: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' }).format(d).replace(' ', 'T')

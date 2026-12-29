@@ -69,6 +69,9 @@ export async function pickFirst(t: Sql, exam: Exam, studentId: number): Promise<
     }
     case 'chapter':
       return asNew(shuffle(spread(await candidates(t, studentId, ids(await taught(t`l.chapter_id = ${exam.chapter_id}`))), n, (r) => `${r.lesson_id}-${r.level}`)))
+    case 'checkpoint':
+      return asNew(shuffle(spread(await candidates(t, studentId, ids(await taught(t`c.subject_id = (SELECT x.subject_id FROM chapters x WHERE x.id = ${exam.chapter_id})
+        AND (c.sort, c.id) <= (SELECT x.sort, x.id FROM chapters x WHERE x.id = ${exam.chapter_id})`))), n, (r) => r.lesson_id)))
     case 'subject':
       return asNew(shuffle(spread(await candidates(t, studentId, ids(await taught(t`c.subject_id = ${exam.subject_id}`))), n, (r) => r.chapter_id)))
     case 'full': {

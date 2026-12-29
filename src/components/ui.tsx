@@ -41,7 +41,7 @@ export const Fold = ({ title, children, open }: { title: string; children: React
 
 export function Score({ value, max }: { value: number; max: number }) {
   const p = percent(value, max)
-  return <span className="num whitespace-nowrap"><b className="font-semibold">{score(value)}</b> من {max / 10} <Tag tone={p >= 70 ? 'green' : 'red'}>{p}%</Tag></span>
+  return <span className="num whitespace-nowrap"><b className="font-semibold">{score(value)}</b> / {max / 10} <Tag tone={p >= 70 ? 'green' : 'red'}>{p}%</Tag></span>
 }
 
 export const Bar = ({ value, label, good = value >= 70 }: { value: number; label: string; good?: boolean }) => (
@@ -49,22 +49,22 @@ export const Bar = ({ value, label, good = value >= 70 }: { value: number; label
 )
 
 export const Html = ({ html, className = '' }: { html: string; className?: string }) => <div className={`question ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
-export const Img = ({ k, alt = 'صورة مرفقة' }: { k: string; alt?: string }) => <img src={`/api/images/${k}`} alt={alt} className="max-h-96 max-w-full rounded-lg border border-line" />
+export const Img = ({ k, alt = 'Attached image' }: { k: string; alt?: string }) => <img src={`/api/images/${k}`} alt={alt} className="max-h-96 max-w-full rounded-lg border border-line bg-white" />
 
 export function daysLeft(endsOn: string, today: string) {
   const n = Math.round((Date.parse(endsOn) - Date.parse(today)) / 86400000)
-  return { n, text: n > 0 ? count(n, 'يوم', 'يومين', 'أيام') : '' }
+  return { n, text: n > 0 ? count(n, 'day', 'days') : '' }
 }
 
 export function Brand({ href, light }: { href: string; light?: boolean }) {
   return (
-    <Link href={href} className={`flex items-center gap-2.5 font-display text-lg font-semibold no-underline ${light ? 'text-white' : 'text-navy'}`}>
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden><rect width="30" height="30" rx="6" className={light ? 'fill-white' : 'fill-azure'} /><path d="M8 23C8 14 22 17 22 8" fill="none" className={light ? 'stroke-azure' : 'stroke-white'} strokeWidth="3" strokeLinecap="round" /><circle cx="8" cy="23" r="3" className={light ? 'fill-azure' : 'fill-white'} /><circle cx="22" cy="7.500" r="3.500" className={light ? 'fill-azure' : 'fill-white'} /></svg>
-      <span className="whitespace-nowrap">الطريق لإيطاليا</span>
+    <Link href={href} className={`flex items-center gap-2.5 font-display text-lg font-semibold no-underline ${light ? 'text-white' : 'text-ink'}`}>
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden><rect width="30" height="30" rx="6" fill={light ? '#fff' : '#2262cc'} /><path d="M8 23C8 14 22 17 22 8" fill="none" stroke={light ? '#2262cc' : '#fff'} strokeWidth="3" strokeLinecap="round" /><circle cx="8" cy="23" r="3" fill={light ? '#2262cc' : '#fff'} /><circle cx="22" cy="7.500" r="3.500" fill={light ? '#2262cc' : '#fff'} /></svg>
+      <span className="whitespace-nowrap">Road to Italy</span>
     </Link>
   )
 }
 
 /** أول حرف من الاسم، من غير اللقب */
-export const Avatar = ({ name, className = 'size-9' }: { name: string; className?: string }) => <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bg-sky font-display text-sm font-semibold text-azure ${className}`}>{name.replace(/^(د|أ|م)\.\s*/, '')[0]}</span>
+export const Avatar = ({ name, className = 'size-9' }: { name: string; className?: string }) => <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bg-sky font-display text-sm font-semibold text-azure ${className}`}>{name.replace(/^(Dr|Eng|Mr|Ms|Mrs|Prof)\.\s*/, '')[0]}</span>
 export const Meter = ({ value, label, light }: { value: number; label: string; light?: boolean }) => <span role="img" aria-label={`${label}: ${Math.round(value)}%`} className={`block h-1.5 overflow-hidden rounded-full ${light ? 'bg-white/25' : 'bg-line'}`}><span className={`block h-full rounded-full ${light ? 'bg-white' : 'bg-azure'}`} style={{ width: `${value}%` }} /></span>

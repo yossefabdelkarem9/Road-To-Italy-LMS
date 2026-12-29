@@ -17,5 +17,5 @@ export class AppError extends Error {
   get status() { return STATUS[this.code] }
 }
 
-export const notFound = () => new AppError('not_found', 'الصفحة دي مش موجودة.')
+export const notFound = () => new AppError('not_found', 'This page does not exist.')
 export const invalid = (message: string) => new AppError('invalid', message)

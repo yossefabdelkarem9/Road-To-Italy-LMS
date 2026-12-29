@@ -16,14 +16,14 @@ const item = async (a: number, position: number) => (await sql`SELECT to_json(op
 const attempt = async (id: number) => (await sql<A.Attempt[]>`SELECT * FROM attempts WHERE id = ${id}`)[0]
 const shiftDeadline = (id: number, seconds: number) => sql`UPDATE attempts SET deadline_at = now() + ${seconds} * interval '1 second', started_at = now() - interval '1 hour' WHERE id = ${id}`
 
-test('1: ضغطتين ابدأ في نفس اللحظة = محاولة واحدة', async () => {
+test('1: two start presses at the same moment = one attempt', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
   const ids = await Promise.all(Array.from({ length: 8 }, () => A.startAttempt(s.id, e)))
   expect(new Set(ids).size).toBe(1)
 })
 
-test('100 طالب يبدأوا مع بعض من غير ما الاتصالات تقفل على بعضها', async () => {
+test('100 students start together without connections blocking each other', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
   const many = await Promise.all(Array.from({ length: 100 }, () => student(w)))
@@ -31,7 +31,7 @@ test('100 طالب يبدأوا مع بعض من غير ما الاتصالات 
   expect(new Set(ids).size).toBe(100)
 })
 
-test('2: الحفظ الأقدم مش بيغير الأحدث، والتكرار مقبول، واختيار سؤال تاني مرفوض', async () => {
+test('2: an older save does not overwrite a newer one, repeats are accepted, and an option of another question is rejected', async () => {
   await taught(w)
   const a = await A.startAttempt(s.id, await examId(w, 'simple'))
   const { o } = await item(a, 1)
@@ -45,7 +45,7 @@ test('2: الحفظ الأقدم مش بيغير الأحدث، والتكرار
   expect((await item(a, 1)).c).toBeNull()
 })
 
-test('3: سماح 30 ثانية بعد النهاية، وبعدها المحاولة تتقفل بإجاباتها', async () => {
+test('3: 30 seconds of grace after the end, then the attempt closes with its answers', async () => {
   await taught(w)
   const a = await A.startAttempt(s.id, await examId(w, 'simple'))
   const { o } = await item(a, 1)
@@ -56,7 +56,7 @@ test('3: سماح 30 ثانية بعد النهاية، وبعدها المحا�
   expect(await attempt(a)).toMatchObject({ status: 'expired', blank_count: 9 })
 })
 
-test('4: تسليم الطالب والـ worker مع بعض = تصحيح واحد', async () => {
+test('4: the student and the worker submitting together = graded once', async () => {
   await taught(w)
   const a = await A.startAttempt(s.id, await examId(w, 'simple'))
   await shiftDeadline(a, -40)
@@ -64,7 +64,7 @@ test('4: تسليم الطالب والـ worker مع بعض = تصحيح واح
   expect(await attempt(a)).toMatchObject({ status: 'expired', blank_count: 10, score_tenths: 0 })
 })
 
-test('5: عطل 7 دقايق بيرجع 7 دقايق مرة واحدة', async () => {
+test('5: a 7 minute outage gives back 7 minutes, once', async () => {
   await taught(w)
   const a = await A.startAttempt(s.id, await examId(w, 'simple'))
   await sql`UPDATE attempts SET started_at = now() - interval '10 minutes', deadline_at = now() + interval '5 minutes' WHERE id = ${a}`
@@ -75,7 +75,7 @@ test('5: عطل 7 دقايق بيرجع 7 دقايق مرة واحدة', async (
   expect(Math.abs((await attempt(a)).deadline_at.getTime() - before - 420_000)).toBeLessThan(2000)
 })
 
-test('6: عطل عدى على النهاية: المحاولة ماتقفلتش، والحفظ مقبول، وفاضل نفس الوقت', async () => {
+test('6: an outage across the end: the attempt stays open, saving works, and the same time remains', async () => {
   await taught(w)
   const a = await A.startAttempt(s.id, await examId(w, 'simple'))
   // العطل بدأ من 20 دقيقة، وكان فاضل 5 دقايق
@@ -92,7 +92,7 @@ test('6: عطل عدى على النهاية: المحاولة ماتقفلتش�
   expect(Math.abs(after.deadline_at.getTime() - Date.now() - 300_000)).toBeLessThan(3000)
 })
 
-test('7: المحاولة التانية = كل الغلط والفاضي + جديد على نفس النقط', async () => {
+test('7: second attempt = everything wrong or blank + new questions on the same topics', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
   const a1 = await solve(s.id, e, 6, 2)
@@ -108,7 +108,7 @@ test('7: المحاولة التانية = كل الغلط والفاضي + جد
   expect(items.every((i) => i.level === 'easy')).toBe(true)
 })
 
-test('7ب: بنك ناقص: بيتعمل باللي موجود، والفريق بيتنبه', async () => {
+test('7b: a short bank uses what exists and tells the team', async () => {
   w = await world({ easy: 6 })
   s = await student(w)
   await taught(w)
@@ -120,7 +120,7 @@ test('7ب: بنك ناقص: بيتعمل باللي موجود، والفريق 
   expect((await sql`SELECT 1 FROM notifications WHERE user_id = ${w.staff.id} AND kind = 'shortage'`).length).toBe(1)
 })
 
-test('7ج: كله صح أو اتنازل = مفيش محاولة تانية', async () => {
+test('7c: all correct or given up = no second attempt', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
   await solve(s.id, e, 10)
@@ -133,7 +133,7 @@ test('7ج: كله صح أو اتنازل = مفيش محاولة تانية', as
   expect((await A.attemptResult(s2.id, a.id))!.items[0].explanation).toContain('SECRET')
 })
 
-test('التدريب: الأسئلة بتدخل بعد ما إجاباتها تتكشف بس، ولصاحبها بس', async () => {
+test('practice: questions enter only after their answers are revealed, and only for that student', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
   const all = () => practiceSet(s.id, w.cohort.id, { wrong: false })
@@ -159,12 +159,12 @@ test('التدريب: الأسئلة بتدخل بعد ما إجاباتها ت�
   expect((await all()).length).toBe(10)
 })
 
-test('8: الشامل: التوزيع، ومفيش سؤال بيتكرر في شامل تاني أو في تدريب', async () => {
+test('8: full mock: distribution, and no question repeats in another mock or in practice', async () => {
   for (const x of FULL_SECTIONS) {
     const other = await world({ easy: 0, hard: 0, section: x.section })
     await questions(other.lessons[0].id, 'hard', x.count, 'full_exam')
   }
-  const plan = (h: number) => scheduleExam({ cohort_id: w.cohort.id, kind: 'full', subject_id: null, title: 'شامل', opens_at: new Date(Date.now() - h * 60000), closes_at: new Date(Date.now() + 3600000) }, w.staff.id)
+  const plan = (h: number) => scheduleExam({ cohort_id: w.cohort.id, kind: 'full', subject_id: null, title: 'Full mock', opens_at: new Date(Date.now() - h * 60000), closes_at: new Date(Date.now() + 3600000) }, w.staff.id)
   const e1 = await plan(1)
   await expect(A.startAttempt(s.id, e1)).rejects.toMatchObject({ code: 'not_found' })
   await expect(publishFull(e1, w.staff.id)).rejects.toThrow()
@@ -182,7 +182,7 @@ test('8: الشامل: التوزيع، ومفيش سؤال بيتكرر في ش
   await expect(A.startAttempt(s.id, e1)).rejects.toMatchObject({ code: 'locked' })
 })
 
-test('9: الدرجات', async () => {
+test('9: scores', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
   expect((await solve(s.id, e, 10)).score_tenths).toBe(150)
@@ -191,13 +191,13 @@ test('9: الدرجات', async () => {
   expect((await solve((await student(w)).id, e, 7, 2)).score_tenths).toBe(97)
 })
 
-test('10: مفيش إجابة ولا شرح ولا مصدر بيوصل وقت الحل', async () => {
+test('10: no answer, explanation or source is sent while solving', async () => {
   await taught(w)
   const run = JSON.stringify(await A.attemptForRunner(s.id, await A.startAttempt(s.id, await examId(w, 'simple'))))
   expect(run).not.toMatch(/SECRET|correct|explanation|source/)
 })
 
-test('رحلة الدرس بالترتيب، وكل خطوة مقفولة قبل اللي قبلها', async () => {
+test('the lesson journey in order, with each step locked before the previous one', async () => {
   await taught(w, 0)
   await taught(w, 1)
   const l = w.lessons[1].id
@@ -216,7 +216,7 @@ test('رحلة الدرس بالترتيب، وكل خطوة مقفولة قبل
   await expect(A.startAttempt(s.id, await examId(w, 'cumulative', 0))).rejects.toMatchObject({ code: 'locked' })
 })
 
-test('الشابتر بيفتح بعد آخر درس بس، والمراجعة بعد أول بسيط', async () => {
+test('the chapter exam opens after the last lesson only, and the review after the first quick quiz', async () => {
   await ensureDailyReview()
   await ensureDailyReview()
   await taught(w, 0)
@@ -231,20 +231,20 @@ test('الشابتر بيفتح بعد آخر درس بس، والمراجعة �
   expect((await sql`SELECT 1 FROM attempt_items WHERE attempt_id = ${await A.startAttempt(s.id, daily)}`).length).toBe(10)
 })
 
-test('تمديد يدوي بيفتح محاولة خلصت، وتصليح المفتاح بيعيد التصحيح', async () => {
+test('manual extension reopens a finished attempt, and fixing the key regrades', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
   const a = await solve(s.id, e, 10)
   const [{ question_id }] = await sql`SELECT question_id FROM attempt_items WHERE attempt_id = ${a.id} LIMIT 1`
   await A.fixAnswerKey(question_id, 2, w.staff.id)
   expect((await attempt(a.id)).score_tenths).toBe(9 * 15 - 4)
-  await A.extendAttempt(a.id, 10, 'نت قطع', w.staff.id)
+  await A.extendAttempt(a.id, 10, 'lost connection', w.staff.id)
   expect(await attempt(a.id)).toMatchObject({ status: 'in_progress', score_tenths: null })
   await A.submitAttempt(s.id, a.id)
   expect((await attempt(a.id)).score_tenths).toBe(131)
 })
 
-test('طالب مايشوفش محاولة طالب تاني، والموقوف مايبدأش بس يكمل', async () => {
+test('a student cannot see another student’s attempt, and a suspended one cannot start but can finish', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
   const a = await A.startAttempt(s.id, e)

@@ -11,7 +11,7 @@ const LATE_HOURS = 48
 
 export type ScoreRow = { attempt_id: number; exam_id: number; kind: Kind; title: string; number: number; score: number; max: number; finished_at: Date; subject: string | null; subject_id: number | null }
 export const studentScores = (studentId: number, cohortId: number, teacherId?: number) => sql<ScoreRow[]>`
-  SELECT a.id AS attempt_id, e.id AS exam_id, e.kind, e.title, a.number, a.score_tenths AS score, a.max_tenths AS max, a.finished_at, s.name_ar AS subject, s.id AS subject_id
+  SELECT a.id AS attempt_id, e.id AS exam_id, e.kind, e.title, a.number, a.score_tenths AS score, a.max_tenths AS max, a.finished_at, s.name AS subject, s.id AS subject_id
   FROM attempts a JOIN exams e ON e.id = a.exam_id LEFT JOIN lessons l ON l.id = e.lesson_id LEFT JOIN chapters c ON c.id = coalesce(e.chapter_id, l.chapter_id) LEFT JOIN subjects s ON s.id = coalesce(e.subject_id, c.subject_id)
   WHERE a.student_id = ${studentId} AND e.cohort_id = ${cohortId} AND a.finished_at IS NOT NULL
     ${teacherId ? sql`AND s.id IN (SELECT subject_id FROM primary_teachers p JOIN enrollments en ON en.id = p.enrollment_id WHERE en.student_id = ${studentId} AND en.cohort_id = ${cohortId} AND p.teacher_id = ${teacherId} AND p.ends_at IS NULL)` : sql``}
@@ -19,7 +19,7 @@ export const studentScores = (studentId: number, cohortId: number, teacherId?: n
 
 /** نقط الضعف: أقل من 60% صح في المحاولات الأولى، بعد 3 إجابات على الأقل */
 export const weakTopics = (studentId: number, cohortId: number) => sql<{ subject: string; subject_id: number; lesson_id: number; lesson: string; topic: string; correct: number; total: number }[]>`
-  SELECT s.name_ar AS subject, s.id AS subject_id, l.id AS lesson_id, l.title AS lesson, t.name AS topic, count(*) FILTER (WHERE i.is_correct)::int AS correct, count(*)::int AS total
+  SELECT s.name AS subject, s.id AS subject_id, l.id AS lesson_id, l.title AS lesson, t.name AS topic, count(*) FILTER (WHERE i.is_correct)::int AS correct, count(*)::int AS total
   FROM attempt_items i JOIN attempts a ON a.id = i.attempt_id JOIN exams e ON e.id = a.exam_id JOIN questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id
   JOIN lessons l ON l.id = q.lesson_id JOIN chapters c ON c.id = l.chapter_id JOIN subjects s ON s.id = c.subject_id
   WHERE a.student_id = ${studentId} AND e.cohort_id = ${cohortId} AND a.number = 1 AND a.finished_at IS NOT NULL
@@ -27,7 +27,7 @@ export const weakTopics = (studentId: number, cohortId: number) => sql<{ subject
   ORDER BY s.sort, count(*) FILTER (WHERE i.is_correct)::float / count(*), t.name`
 
 export const subjectAccuracy = (studentId: number, cohortId: number) => sql<{ subject_id: number; subject: string; correct: number; total: number }[]>`
-  SELECT s.id AS subject_id, s.name_ar AS subject, count(*) FILTER (WHERE i.is_correct)::int AS correct, count(*)::int AS total
+  SELECT s.id AS subject_id, s.name AS subject, count(*) FILTER (WHERE i.is_correct)::int AS correct, count(*)::int AS total
   FROM attempt_items i JOIN attempts a ON a.id = i.attempt_id JOIN exams e ON e.id = a.exam_id JOIN questions q ON q.id = i.question_id JOIN lessons l ON l.id = q.lesson_id JOIN chapters c ON c.id = l.chapter_id JOIN subjects s ON s.id = c.subject_id
   WHERE a.student_id = ${studentId} AND e.cohort_id = ${cohortId} AND a.number = 1 AND a.finished_at IS NOT NULL GROUP BY s.id ORDER BY s.sort`
 
@@ -37,7 +37,7 @@ export const teacherStudents = (teacherId: number, cohortId: number) => sql<{ id
   WITH mine AS (SELECT e.student_id, p.subject_id FROM primary_teachers p JOIN enrollments e ON e.id = p.enrollment_id WHERE p.teacher_id = ${teacherId} AND p.ends_at IS NULL AND e.cohort_id = ${cohortId} AND e.status = 'active'),
   scores AS (SELECT a.student_id, a.score_tenths, a.max_tenths FROM attempts a JOIN exams e ON e.id = a.exam_id LEFT JOIN lessons l ON l.id = e.lesson_id LEFT JOIN chapters c ON c.id = coalesce(e.chapter_id, l.chapter_id)
     JOIN mine m ON m.student_id = a.student_id AND m.subject_id = coalesce(e.subject_id, c.subject_id) WHERE a.number = 1 AND a.finished_at IS NOT NULL AND e.cohort_id = ${cohortId})
-  SELECT u.id, u.full_name, (SELECT string_agg(s.name_ar, '، ' ORDER BY s.sort) FROM mine m JOIN subjects s ON s.id = m.subject_id WHERE m.student_id = u.id) AS subjects,
+  SELECT u.id, u.full_name, (SELECT string_agg(s.name, ', ' ORDER BY s.sort) FROM mine m JOIN subjects s ON s.id = m.subject_id WHERE m.student_id = u.id) AS subjects,
     (SELECT count(*)::int FROM scores x WHERE x.student_id = u.id) AS exams, (SELECT greatest(0, round(100.0 * sum(score_tenths) / nullif(sum(max_tenths), 0)))::int FROM scores x WHERE x.student_id = u.id) AS avg
   FROM users u WHERE u.id IN (SELECT student_id FROM mine) ORDER BY u.full_name`
 
@@ -70,7 +70,7 @@ export const attendanceReport = (cohortId: number) => sql<{ student_id: number; 
 
 /** متأخر = ماسلمش البسيط أو الصعب بعد 48 ساعة من حصة مدرسه الأساسي */
 export const lateStudents = (cohortId: number) => sql<{ student_id: number; full_name: string; lesson: string; subject: string; missing: string; since: Date }[]>`
-  SELECT u.id AS student_id, u.full_name, l.title AS lesson, s.name_ar AS subject, cs.ended_at AS since, string_agg(CASE x.kind WHEN 'simple' THEN 'البسيط' ELSE 'الصعب' END, ' و' ORDER BY x.kind) AS missing
+  SELECT u.id AS student_id, u.full_name, l.title AS lesson, s.name AS subject, cs.ended_at AS since, string_agg(CASE x.kind WHEN 'simple' THEN 'Quick quiz' ELSE 'Hard quiz' END, ' and ' ORDER BY x.kind) AS missing
   FROM enrollments e JOIN users u ON u.id = e.student_id JOIN primary_teachers p ON p.enrollment_id = e.id AND p.ends_at IS NULL
   JOIN class_sessions cs ON cs.cohort_id = e.cohort_id AND cs.subject_id = p.subject_id AND cs.teacher_id = p.teacher_id AND cs.status = 'ended' AND cs.ended_at < now() - ${LATE_HOURS} * interval '1 hour' AND cs.ended_at > e.activated_at
   JOIN lessons l ON l.id = cs.lesson_id JOIN subjects s ON s.id = cs.subject_id JOIN exams x ON x.lesson_id = l.id AND x.cohort_id = e.cohort_id AND x.kind IN ('simple', 'hard')
@@ -78,7 +78,7 @@ export const lateStudents = (cohortId: number) => sql<{ student_id: number; full
   GROUP BY u.id, l.id, s.id, cs.id ORDER BY cs.ended_at, u.full_name LIMIT 500`
 
 export const belowPass = (cohortId: number) => sql<{ student_id: number; full_name: string; chapter: string; subject: string; pct: number; retry_pct: number | null }[]>`
-  SELECT u.id AS student_id, u.full_name, c.title AS chapter, s.name_ar AS subject, greatest(0, round(100.0 * a.score_tenths / a.max_tenths))::int AS pct,
+  SELECT u.id AS student_id, u.full_name, c.title AS chapter, s.name AS subject, greatest(0, round(100.0 * a.score_tenths / a.max_tenths))::int AS pct,
     (SELECT greatest(0, round(100.0 * b.score_tenths / b.max_tenths))::int FROM attempts b WHERE b.exam_id = a.exam_id AND b.student_id = a.student_id AND b.number = 2 AND b.finished_at IS NOT NULL) AS retry_pct
   FROM attempts a JOIN exams e ON e.id = a.exam_id JOIN chapters c ON c.id = e.chapter_id JOIN subjects s ON s.id = c.subject_id JOIN users u ON u.id = a.student_id
   WHERE e.cohort_id = ${cohortId} AND e.kind = 'chapter' AND a.number = 1 AND a.finished_at IS NOT NULL AND 100 * a.score_tenths < ${PASS_PERCENT} * a.max_tenths ORDER BY pct, u.full_name`
@@ -98,8 +98,8 @@ export async function prepareParentReports(cohort: Cohort) {
   const rows = await sql<{ enrollment_id: number; student: string; parent: string | null; total: number; attended: number; due: number; done: number; pts: number | null; max: number | null; full: number | null; weak: string | null }[]>`
     SELECT e.id AS enrollment_id, u.full_name AS student, e.parent_name AS parent, m.total, m.attended, x.due, x.done, g.pts, g.max,
       (SELECT a.score_tenths FROM attempts a JOIN exams y ON y.id = a.exam_id WHERE a.student_id = u.id AND y.cohort_id = e.cohort_id AND y.kind = 'full' AND a.finished_at IS NOT NULL ORDER BY a.finished_at DESC LIMIT 1) AS full,
-      (SELECT string_agg(t.title, '، ') FROM (SELECT c.title FROM attempts a JOIN exams y ON y.id = a.exam_id JOIN chapters c ON c.id = y.chapter_id
-        WHERE a.student_id = u.id AND y.cohort_id = e.cohort_id AND a.number = 1 AND a.finished_at >= ${since} AND 100 * a.score_tenths < ${PASS_PERCENT} * a.max_tenths ORDER BY a.score_tenths LIMIT 3) t) AS weak
+      (SELECT string_agg(t.title, ', ') FROM (SELECT c.title FROM attempts a JOIN exams y ON y.id = a.exam_id JOIN chapters c ON c.id = y.chapter_id
+        WHERE a.student_id = u.id AND y.cohort_id = e.cohort_id AND a.number = 1 AND y.kind = 'chapter' AND a.finished_at >= ${since} AND 100 * a.score_tenths < ${PASS_PERCENT} * a.max_tenths ORDER BY a.score_tenths LIMIT 3) t) AS weak
     FROM enrollments e JOIN users u ON u.id = e.student_id
     CROSS JOIN LATERAL (SELECT count(*)::int AS total, count(*) FILTER (WHERE at.present_seconds >= 0.5 * extract(epoch FROM cs.ended_at - cs.started_at))::int AS attended
       FROM primary_teachers p JOIN class_sessions cs ON cs.cohort_id = e.cohort_id AND cs.subject_id = p.subject_id AND cs.teacher_id = p.teacher_id AND cs.status = 'ended' AND cs.ended_at >= ${since}
@@ -111,9 +111,9 @@ export async function prepareParentReports(cohort: Cohort) {
   let n = 0
   for (const r of rows) {
     const body = [
-      `السلام عليكم${r.parent ? ` أستاذ/ة ${r.parent}` : ''}،`, `تقرير ${r.student} عن أسبوع ${w.label}:`,
+      `السلام عليكم${r.parent ? ` أستاذ/ة ${r.parent}` : ''},`, `تقرير ${r.student} عن أسبوع ${w.label}:`,
       r.total ? `• الحضور: ${r.attended} من ${r.total}` : null, r.due ? `• امتحانات الدروس: خلص ${r.done} من ${r.due}` : null,
-      r.max ? `• متوسط الدرجات: ${percent(r.pts!, r.max)}%` : null, r.full !== null ? `• آخر امتحان شامل: ${score(r.full).replace(/[\u2066\u2069]/g, '')} من 90` : null,
+      r.max ? `• متوسط الدرجات: ${percent(r.pts!, r.max)}%` : null, r.full !== null ? `• آخر امتحان شامل: ${score(r.full)} من 90` : null,
       r.weak ? `• محتاج يراجع: ${r.weak}` : null, 'فريق كورس IMAT',
     ].filter(Boolean).join('\n')
     const res = await sql`INSERT INTO parent_reports (enrollment_id, week_start, body) VALUES (${r.enrollment_id}, ${w.start}, ${body}) ON CONFLICT DO NOTHING`
@@ -133,7 +133,7 @@ export const setParentReport = (id: number, body: string, sent: boolean, by: num
 export type StatementRow = { rank: number; student: string; subject: string; paid_at: string; amount: number; installment: number; counts: boolean }
 /** كل حركة دفع في الفترة، ومدرس الطالب الأساسي وقتها، وترتيبه في الدفع. نصيب المدرس مش محسوب لحد ما نص العقد يوصل */
 export const statementRows = (cohortId: number, teacherId: number, from: string, to: string) => sql<StatementRow[]>`
-  SELECT coalesce(k.rank, 0)::int AS rank, u.full_name AS student, s.name_ar AS subject, to_char(p.paid_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS paid_at, p.amount_piastres AS amount, i.number AS installment,
+  SELECT coalesce(k.rank, 0)::int AS rank, u.full_name AS student, s.name AS subject, to_char(p.paid_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS paid_at, p.amount_piastres AS amount, i.number AS installment,
     coalesce(k.rank >= c.share_starts_at_rank, false) AS counts
   FROM payments p JOIN installments i ON i.id = p.installment_id JOIN enrollments e ON e.id = p.enrollment_id JOIN cohorts c ON c.id = e.cohort_id JOIN users u ON u.id = e.student_id
   JOIN LATERAL (SELECT DISTINCT ON (subject_id) subject_id, teacher_id FROM primary_teachers t WHERE t.enrollment_id = e.id ORDER BY subject_id, (t.starts_at <= p.paid_at AND (t.ends_at IS NULL OR t.ends_at > p.paid_at)) DESC, t.starts_at) t ON t.teacher_id = ${teacherId}
@@ -141,11 +141,11 @@ export const statementRows = (cohortId: number, teacherId: number, from: string,
   WHERE e.cohort_id = ${cohortId} AND (p.paid_at AT TIME ZONE 'Africa/Cairo')::date BETWEEN ${from} AND ${to} ORDER BY k.rank, p.paid_at, s.sort`
 
 export async function issueStatement(cohortId: number, teacherId: number, from: string, to: string, by: number) {
-  if (!(from < to)) throw invalid('نهاية الفترة لازم تكون بعد بدايتها.')
+  if (!(from < to)) throw invalid('The end of the period must be after its start.')
   const rows = await statementRows(cohortId, teacherId, from, to)
   await tx(async (t) => {
     const [s] = await t<{ id: number }[]>`INSERT INTO teacher_statements (cohort_id, teacher_id, period_start, period_end, snapshot, issued_by) VALUES (${cohortId}, ${teacherId}, ${from}, ${to}, ${t.json(rows as never)}, ${by}) ON CONFLICT DO NOTHING RETURNING id`
-    if (!s) throw invalid('فيه كشف صادر للمدرس ده من نفس التاريخ.')
+    if (!s) throw invalid('A statement from the same date was already issued to this teacher.')
     await audit(t, by, 'statement.issue', 'teacher_statements', s.id)
   })
 }

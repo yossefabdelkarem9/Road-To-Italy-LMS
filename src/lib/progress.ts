@@ -1,7 +1,7 @@
 import { steps, type LessonState, type Step, type StepKey } from '@/modules/exams/journey'
 
-export const STEP_DO: Record<StepKey, string> = { session: 'احضر الحصة', simple: 'حل الامتحان البسيط', file: 'ذاكر الملف', hard: 'حل الامتحان الصعب', cumulative: 'حل التراكمي' }
-export const STEP_NAME: Record<StepKey, string> = { session: 'الحصة', simple: 'الامتحان البسيط', file: 'ملف المذاكرة', hard: 'الامتحان الصعب', cumulative: 'التراكمي: الدرس واللي قبله' }
+export const STEP_DO: Record<StepKey, string> = { session: 'Attend the class', simple: 'Take the quick quiz', file: 'Study the file', hard: 'Take the hard quiz', cumulative: 'Take the cumulative quiz' }
+export const STEP_NAME: Record<StepKey, string> = { session: 'Class', simple: 'Quick quiz', file: 'Study file', hard: 'Hard quiz', cumulative: 'Cumulative quiz' }
 
 /** تقدم كورس كامل: الخطوات اللي خلصت من كل خطوات الكورس، حتى الدروس اللي لسه ماتشرحتش */
 export function courseProgress(lessons: LessonState[]) {

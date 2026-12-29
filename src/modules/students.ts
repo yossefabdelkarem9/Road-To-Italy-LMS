@@ -31,7 +31,7 @@ export async function getStudent(id: number) {
 }
 export type Member = { id: number; role: 'teacher' | 'staff'; full_name: string; phone: string; email: string | null; is_owner: boolean; disabled_at: Date | null; ready: boolean; subjects: string | null }
 export const listMembers = (cohortId: number | null) => sql<Member[]>`SELECT u.id, u.role, u.full_name, u.phone, u.email, u.is_owner, u.disabled_at, u.password_hash IS NOT NULL AS ready,
-    (SELECT string_agg(s.name_ar, '، ' ORDER BY s.sort) FROM subject_teachers st JOIN subjects s ON s.id = st.subject_id WHERE st.teacher_id = u.id AND st.cohort_id = ${cohortId}) AS subjects
+    (SELECT string_agg(s.name, ', ' ORDER BY s.sort) FROM subject_teachers st JOIN subjects s ON s.id = st.subject_id WHERE st.teacher_id = u.id AND st.cohort_id = ${cohortId}) AS subjects
   FROM users u WHERE u.role <> 'student' ORDER BY u.role DESC, u.full_name`
 export const studentAttempts = (studentId: number, cohortId: number) => sql<{ id: number; title: string; kind: string; number: number; status: string; started_at: Date }[]>`
   SELECT a.id, e.title, e.kind, a.number, a.status, a.started_at FROM attempts a JOIN exams e ON e.id = a.exam_id WHERE a.student_id = ${studentId} AND e.cohort_id = ${cohortId} ORDER BY a.id DESC LIMIT 15`

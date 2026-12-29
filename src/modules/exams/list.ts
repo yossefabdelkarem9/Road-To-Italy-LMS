@@ -5,7 +5,7 @@ export type ExamCard = Exam & { subject: string | null; attempts: { id: number; 
 
 /** الامتحانات اللي مش جوه درس: مراجعة وشابتر ومادة وشامل، والدروس اللي فيها محاولة */
 export const studentExams = (studentId: number, cohortId: number) => sql<ExamCard[]>`
-  SELECT e.*, s.name_ar AS subject, coalesce((SELECT json_agg(json_build_object('id', a.id, 'number', a.number, 'done', a.finished_at IS NOT NULL, 'score', a.score_tenths, 'max', a.max_tenths, 'declined', a.declined_retry_at IS NOT NULL) ORDER BY a.number)
+  SELECT e.*, s.name AS subject, coalesce((SELECT json_agg(json_build_object('id', a.id, 'number', a.number, 'done', a.finished_at IS NOT NULL, 'score', a.score_tenths, 'max', a.max_tenths, 'declined', a.declined_retry_at IS NOT NULL) ORDER BY a.number)
     FROM attempts a WHERE a.exam_id = e.id AND a.student_id = ${studentId}), '[]') AS attempts
   FROM exams e LEFT JOIN chapters c ON c.id = e.chapter_id LEFT JOIN subjects s ON s.id = coalesce(e.subject_id, c.subject_id)
   WHERE e.cohort_id = ${cohortId} AND e.published_at IS NOT NULL AND e.lesson_id IS NULL AND (e.kind <> 'daily_review' OR e.closes_at > now() OR EXISTS (SELECT 1 FROM attempts a WHERE a.exam_id = e.id AND a.student_id = ${studentId}))

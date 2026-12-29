@@ -10,7 +10,7 @@ export function api(fn: (user: User, id: number, req: Request) => Promise<unknow
   return async (req: Request, ctx: Ctx) => {
     try {
       const user = await getUser()
-      if (!user) throw new AppError('unauthenticated', 'ادخل من جديد عشان تكمل.')
+      if (!user) throw new AppError('unauthenticated', 'Log in again to continue.')
       if (req.method !== 'GET') {
         const origin = req.headers.get('origin')
         if (origin && new URL(origin).host !== (req.headers.get('x-forwarded-host') ?? req.headers.get('host'))) throw notFound()
@@ -28,5 +28,5 @@ export function api(fn: (user: User, id: number, req: Request) => Promise<unknow
 export function apiError(e: unknown) {
   if (e instanceof AppError) return NextResponse.json({ error: { code: e.code, message: e.message } }, { status: e.status })
   console.error(e)
-  return NextResponse.json({ error: { code: 'server_error', message: 'حصلت مشكلة عندنا. جرب تاني.' } }, { status: 500 })
+  return NextResponse.json({ error: { code: 'server_error', message: 'Something went wrong on our side. Try again.' } }, { status: 500 })
 }

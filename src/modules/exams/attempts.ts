@@ -4,7 +4,7 @@ import { renderText } from '@/lib/math'
 import { audit } from '../audit'
 import { openEnrollment } from '../enrollment'
 import { notifyStaff } from '../notifications'
-import { getExam, KIND_AR, type Exam } from './catalog'
+import { getExam, KIND_NAME, type Exam } from './catalog'
 import { lessonStates } from './journey'
 import { pickFirst, pickRetry, shuffle } from './pick'
 
@@ -24,19 +24,19 @@ const heartbeatStale = async (db: Sql) =>
 export async function lockReason(exam: Exam, studentId: number, cohortId: number, db: Sql = sql): Promise<string | null> {
   if (exam.cohort_id !== cohortId || !exam.published_at) throw notFound()
   const now = Date.now()
-  if (exam.opens_at && now < exam.opens_at.getTime()) return 'الامتحان لسه مافتحش.'
-  if (exam.closes_at && now >= exam.closes_at.getTime()) return 'ميعاد الامتحان خلص.'
+  if (exam.opens_at && now < exam.opens_at.getTime()) return 'The exam is not open yet.'
+  if (exam.closes_at && now >= exam.closes_at.getTime()) return 'The exam has closed.'
   if (exam.lesson_id) {
     const [l] = await lessonStates(studentId, cohortId, { lessonId: exam.lesson_id }, db)
-    if (!l.taught) return 'بيفتح أول ما الحصة تخلص.'
-    if (exam.kind === 'hard' && !l.studied) return 'ذاكر الملف الأول، ودوس «ذاكرت الملف».'
-    if (exam.kind === 'cumulative' && !l.has_earlier) return 'التراكمي بيبدأ من تاني درس في المادة.'
-    if (exam.kind === 'cumulative' && l.hard.finished === 0) return 'حل الامتحان الصعب الأول.'
+    if (!l.taught) return 'It opens when the class ends.'
+    if (exam.kind === 'hard' && !l.studied) return 'Study the file first, then press “I studied the file”.'
+    if (exam.kind === 'cumulative' && !l.has_earlier) return 'Cumulative quizzes start from the second lesson of a course.'
+    if (exam.kind === 'cumulative' && l.hard.finished === 0) return 'Take the hard quiz first.'
   }
   if (exam.kind === 'daily_review') {
     const [r] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM attempts a JOIN exams e ON e.id = a.exam_id JOIN attempt_items i ON i.attempt_id = a.id
       WHERE a.student_id = ${studentId} AND e.cohort_id = ${cohortId} AND a.finished_at IS NOT NULL AND e.kind = 'simple'`
-    if (r.n < 10) return 'المراجعة بتبدأ بعد ما تخلص أول امتحان بسيط.'
+    if (r.n < 10) return 'The daily review starts after you finish your first quick quiz.'
   }
   return null
 }
@@ -57,13 +57,13 @@ export async function startAttempt(studentId: number, examId: number): Promise<n
     if (reason) throw new AppError('locked', reason)
     const [first] = mine
     if (mine.length >= exam.max_attempts || (first && (first.declined_retry_at || first.correct_count! * 15 === first.max_tenths)))
-      throw new AppError('locked', 'خلصت محاولاتك في الامتحان ده.')
+      throw new AppError('locked', 'You have used all your attempts on this exam.')
 
     const picked = first ? await pickRetry(t, exam, studentId, first.id) : await pickFirst(t, exam, studentId)
     if (picked.length === 0) {
       // بره الـ transaction عشان التنبيه مايتلغيش مع الخطأ
-      empty = `${KIND_AR[exam.kind]} - ${exam.title}`
-      throw new AppError('locked', 'أسئلة الامتحان لسه بتتجهز. جرب كمان شوية.')
+      empty = `${KIND_NAME[exam.kind]} - ${exam.title}`
+      throw new AppError('locked', 'The questions for this exam are still being prepared. Try again a little later.')
     }
     const [a] = await t<{ id: number }[]>`INSERT INTO attempts (exam_id, student_id, number, deadline_at)
       VALUES (${examId}, ${studentId}, ${mine.length + 1}, now() + ${exam.duration_seconds} * interval '1 second') RETURNING id`
@@ -74,10 +74,10 @@ export async function startAttempt(studentId: number, examId: number): Promise<n
       attempt_id: a.id, position: i + 1, question_id: p.question_id, origin: p.origin, option_order: shuffle(byQuestion.get(p.question_id)!),
     })))}`
     if (picked.length < exam.question_count || picked.some((p) => p.origin === 'fallback'))
-      await notifyStaff('shortage', `shortage-${exam.id}`, { title: `أسئلة ناقصة: ${KIND_AR[exam.kind]} - ${exam.title}`, body: `المطلوب ${exam.question_count} والمتاح أقل، أو المحاولة التانية كررت أسئلة قديمة.`, href: '/staff/questions' }, t)
+      await notifyStaff('shortage', `shortage-${exam.id}`, { title: `Not enough questions: ${KIND_NAME[exam.kind]} - ${exam.title}`, body: `Needed ${exam.question_count} but fewer are available, or the second attempt repeated old questions.`, href: '/staff/questions' }, t)
     return a.id
   }).catch(async (e) => {
-    if (empty) await notifyStaff('shortage', `empty-${examId}`, { title: `مفيش أسئلة خالص: ${empty}`, href: '/staff/questions' })
+    if (empty) await notifyStaff('shortage', `empty-${examId}`, { title: `No questions at all: ${empty}`, href: '/staff/questions' })
     throw e
   })
 }
@@ -118,7 +118,7 @@ export async function saveAnswers(studentId: number, attemptId: number, answers:
     }
     return { deadlineAt: a.deadline_at, serverNow: new Date(), accepted }
   })
-  if (!r) throw new AppError('attempt_finished', 'المحاولة دي خلصت.')
+  if (!r) throw new AppError('attempt_finished', 'This attempt has ended.')
   return r
 }
 
@@ -196,17 +196,17 @@ export async function attemptResult(studentId: number, attemptId: number) {
 export async function declineRetry(studentId: number, attemptId: number) {
   const [r] = await sql`UPDATE attempts a SET declined_retry_at = now() FROM exams e WHERE e.id = a.exam_id AND a.id = ${attemptId} AND a.student_id = ${studentId}
     AND a.number = 1 AND a.finished_at IS NOT NULL AND e.max_attempts = 2 AND NOT EXISTS (SELECT 1 FROM attempts b WHERE b.exam_id = a.exam_id AND b.student_id = a.student_id AND b.number = 2) RETURNING a.id`
-  if (!r) throw invalid('مفيش محاولة تانية تتنازل عنها.')
+  if (!r) throw invalid('There is no second attempt to give up.')
 }
 
 // ===== تمديد وأعطال =====
 
 /** فتح محاولة لوقت زيادة، حتى لو خلصت (نت الطالب قطع مثلًا) */
 export const extendAttempt = (attemptId: number, minutes: number, reason: string, by: number) => tx(async (t) => {
-  if (!(minutes >= 1 && minutes <= 180)) throw invalid('التمديد من دقيقة لـ180 دقيقة.')
+  if (!(minutes >= 1 && minutes <= 180)) throw invalid('Extend by 1 to 180 minutes.')
   const a = await lockAttempt(t, attemptId)
   const [later] = await t`SELECT 1 FROM attempts WHERE exam_id = ${a.exam_id} AND student_id = ${a.student_id} AND number > ${a.number}`
-  if (later || a.declined_retry_at) throw invalid('الطالب بدأ المحاولة التانية أو شاف الإجابات. مينفعش نفتح الأولى.')
+  if (later || a.declined_retry_at) throw invalid('The student started the second attempt or saw the answers, so the first cannot be reopened.')
   await t`UPDATE attempts SET deadline_at = greatest(deadline_at, now()) + ${minutes} * interval '1 minute', status = 'in_progress', finished_at = NULL,
     correct_count = NULL, wrong_count = NULL, blank_count = NULL WHERE id = ${a.id}`
   await t`UPDATE attempt_items SET is_correct = NULL WHERE attempt_id = ${a.id}`
@@ -215,7 +215,7 @@ export const extendAttempt = (attemptId: number, minutes: number, reason: string
 })
 
 export async function extendAll(examId: number, minutes: number, reason: string, by: number) {
-  if (!(minutes >= 1 && minutes <= 180)) throw invalid('التمديد من دقيقة لـ180 دقيقة.')
+  if (!(minutes >= 1 && minutes <= 180)) throw invalid('Extend by 1 to 180 minutes.')
   return tx(async (t) => {
     const rows = await t<{ id: number }[]>`UPDATE attempts SET deadline_at = deadline_at + ${minutes} * interval '1 minute' WHERE exam_id = ${examId} AND status = 'in_progress' RETURNING id`
     for (const r of rows) await t`INSERT INTO attempt_extensions (attempt_id, seconds, granted_by, reason) VALUES (${r.id}, ${minutes * 60}, ${by}, ${reason})`
@@ -249,7 +249,7 @@ export const workerHealthy = async () => (await sql`SELECT 1 FROM heartbeat WHER
 export const fixAnswerKey = (questionId: number, position: number, by: number) => tx(async (t) => {
   const [o] = await t<{ id: number; is_correct: boolean }[]>`SELECT id, is_correct FROM question_options WHERE question_id = ${questionId} AND position = ${position}`
   if (!o) throw notFound()
-  if (o.is_correct) throw invalid('دي الإجابة الصح الحالية.')
+  if (o.is_correct) throw invalid('This is already the correct answer.')
   await t`UPDATE question_options SET is_correct = false WHERE question_id = ${questionId} AND is_correct`
   await t`UPDATE question_options SET is_correct = true WHERE id = ${o.id}`
   const rows = await t<{ id: number }[]>`SELECT a.id FROM attempts a WHERE a.finished_at IS NOT NULL AND EXISTS (SELECT 1 FROM attempt_items i WHERE i.attempt_id = a.id AND i.question_id = ${questionId}) FOR UPDATE`
@@ -264,5 +264,5 @@ export async function markFileOpened(enrollmentId: number, lessonId: number) {
 export async function markStudied(studentId: number, lessonId: number) {
   const e = await openEnrollment(studentId)
   const [r] = await sql`UPDATE lesson_progress SET studied_at = coalesce(studied_at, now()) WHERE enrollment_id = ${e.id} AND lesson_id = ${lessonId} AND file_opened_at IS NOT NULL RETURNING 1`
-  if (!r) throw invalid('افتح الملف وذاكره الأول.')
+  if (!r) throw invalid('Open the file and study it first.')
 }

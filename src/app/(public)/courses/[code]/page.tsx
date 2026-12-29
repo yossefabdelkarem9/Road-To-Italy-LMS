@@ -17,7 +17,7 @@ const load = cache(async (code: string) => {
   const [course] = cohort ? await courses(cohort.id, decodeURIComponent(code)) : []
   return course ? { cohort: cohort!, course } : null
 })
-export async function generateMetadata({ params }: PageProps<'/courses/[code]'>): Promise<Metadata> { return { title: (await load((await params).code))?.course.name_ar } }
+export async function generateMetadata({ params }: PageProps<'/courses/[code]'>): Promise<Metadata> { return { title: (await load((await params).code))?.course.name } }
 
 export default async function CoursePage({ params }: PageProps<'/courses/[code]'>) {
   const data = await load((await params).code)
@@ -26,26 +26,26 @@ export default async function CoursePage({ params }: PageProps<'/courses/[code]'
   const user = await getUser()
   const info = courseInfo(c)
   const facts: [IconName, string][] = [
-    ['book', `${chaptersText(c.chapters.length)}، ${lessonsText(lessonCount(c))}`], ['video', 'حصص لايف وتسجيلاتها'], ['exam', 'امتحانات بعد كل درس وشابتر'], ['file', 'ملف مذاكرة لكل درس'],
-    ...(info.imat ? [['target', `${info.imat} من ${FULL_TOTAL} سؤال في IMAT`] as [IconName, string]] : []), ['calendar', `من ${date(cohort.starts_on)}`],
+    ['book', `${chaptersText(c.chapters.length)}, ${lessonsText(lessonCount(c))}`], ['video', 'Live classes and their recordings'], ['exam', 'Exams after every lesson and chapter'], ['file', 'A study file for every lesson'],
+    ...(info.imat ? [['target', `${info.imat} of the ${FULL_TOTAL} questions on the IMAT`] as [IconName, string]] : []), ['calendar', `Starts ${date(cohort.starts_on)}`],
   ]
   return <>
     <section className="text-white" style={{ background: info.color }}>
-      <div className="wrap grid gap-5 py-10 lg:py-14"><Link href="/#courses" className="w-fit text-white/85">كل الكورسات</Link><div className="grid gap-4 lg:max-w-[calc(100%-26rem)]"><h1 className="!text-4xl lg:!text-5xl">{c.name_ar}</h1><p className="max-w-2xl text-lg text-white/90">{info.summary}</p>{c.teachers.length > 0 && <p>مع {c.teachers.map((t) => t.name).join(' و')}</p>}</div></div>
+      <div className="wrap grid gap-5 py-10 lg:py-14"><Link href="/#courses" className="w-fit text-white/85">All courses</Link><div className="grid gap-4 lg:max-w-[calc(100%-26rem)]"><h1 className="!text-4xl lg:!text-5xl">{c.name}</h1><p className="max-w-2xl text-lg text-white/90">{info.summary}</p>{c.teachers.length > 0 && <p>With {c.teachers.map((t) => t.name).join(' and ')}</p>}</div></div>
     </section>
     <div className="wrap grid items-start gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-12">
-      <aside className="overflow-hidden rounded-lg border border-line bg-white lg:sticky lg:top-20 lg:order-last lg:-mt-52">
+      <aside className="overflow-hidden rounded-lg border border-line bg-surface lg:sticky lg:top-20 lg:order-last lg:-mt-52">
         <Cover section={c.section} className="hidden aspect-video lg:block" />
         <div className="grid gap-5 p-5 sm:p-6">
-          <div><p className="font-display text-xl font-semibold">ضمن اشتراك كورس IMAT</p>{cohort.price_piastres && <p className="text-soft">{egp(cohort.price_piastres)} لكل المواد، على دفعتين</p>}</div>
-          {user?.role === 'student' ? <Link className="btn btn-lg" href={`/subjects/${c.code}`}>ادخل الكورس</Link> : !user && <Link className="btn btn-lg" href="/register">سجل في الكورس</Link>}
+          <div><p className="font-display text-xl font-semibold">Included in the IMAT subscription</p>{cohort.price_piastres && <p className="text-soft">{egp(cohort.price_piastres)} for all courses, in two payments</p>}</div>
+          {user?.role === 'student' ? <Link className="btn btn-lg" href={`/subjects/${c.code}`}>Go to the course</Link> : !user && <Link className="btn btn-lg" href="/register">Create an account</Link>}
           <ul className="grid gap-3">{facts.map(([i, t]) => <li key={t} className="num flex items-center gap-3"><Icon name={i} className="size-5 text-soft" />{t}</li>)}</ul>
         </div>
       </aside>
       <div className="grid min-w-0 gap-12">
-        {info.outcomes.length > 0 && <section className="grid gap-5"><h2 className="!text-2xl">هتتعلم إيه</h2><ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">{info.outcomes.map((o) => <li key={o} className="flex gap-3"><Check aria-hidden className="mt-1 size-5 shrink-0 text-azure" />{o}</li>)}</ul></section>}
-        <section className="grid gap-5"><h2 className="!text-2xl">محتوى الكورس</h2>{c.chapters.length ? <Outline chapters={c.chapters} /> : <p className="text-soft">الدروس لسه بتتجهز.</p>}</section>
-        {c.teachers.length > 0 && <section className="grid gap-5"><h2 className="!text-2xl">المدرسين</h2><Teachers list={c.teachers} /><p className="text-soft">{c.teachers.length > 1 ? 'بتختار مدرسك الأساسي وقت التسجيل، وحصص المدرسين كلهم متاحة ليك.' : 'بيشرح ويرد على أسئلتك ويتابع درجاتك.'}</p></section>}
+        {info.outcomes.length > 0 && <section className="grid gap-5"><h2 className="!text-2xl">What you will learn</h2><ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">{info.outcomes.map((o) => <li key={o} className="flex gap-3"><Check aria-hidden className="mt-1 size-5 shrink-0 text-azure" />{o}</li>)}</ul></section>}
+        <section className="grid gap-5"><h2 className="!text-2xl">Course content</h2>{c.chapters.length ? <Outline chapters={c.chapters} /> : <p className="text-soft">Lessons are being prepared.</p>}</section>
+        {c.teachers.length > 0 && <section className="grid gap-5"><h2 className="!text-2xl">Teachers</h2><Teachers list={c.teachers} /><p className="text-soft">{c.teachers.length > 1 ? 'You choose your main teacher when you sign up, and every teacher’s classes are open to you.' : 'Teaches, answers your questions and follows your scores.'}</p></section>}
       </div>
     </div>
   </>
