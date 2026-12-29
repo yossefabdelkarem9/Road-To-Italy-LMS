@@ -224,12 +224,12 @@ export const retireQuestion = (id: number, by: number) => tx(async (t) => {
   await audit(t, by, 'question.retire', 'questions', id)
 })
 
-export const searchQuestions = (f: { q?: string; lessonId?: number; pool?: string }, limit = 50) => {
+export const searchQuestions = (f: { q?: string; lessonId?: number; pool?: string }, limit = 50, offset = 0) => {
   const like = f.q ? '%' + f.q.replace(/[\\%_]/g, '\\$&') + '%' : null
-  return sql<{ id: number; code: string; stem: string; level: string; pool: string; lesson: string; topic: string | null }[]>`
-    SELECT q.id, q.code, q.stem, q.level, q.pool, l.title AS lesson, t.name AS topic FROM questions q JOIN lessons l ON l.id = q.lesson_id LEFT JOIN topics t ON t.id = q.topic_id
+  return sql<{ id: number; code: string; stem: string; level: string; pool: string; lesson: string; topic: string | null; total: number }[]>`
+    SELECT count(*) OVER ()::int AS total, q.id, q.code, q.stem, q.level, q.pool, l.title AS lesson, t.name AS topic FROM questions q JOIN lessons l ON l.id = q.lesson_id LEFT JOIN topics t ON t.id = q.topic_id
     WHERE q.retired_at IS NULL ${like ? sql`AND (q.code ILIKE ${like} OR q.stem ILIKE ${like})` : sql``} ${f.lessonId ? sql`AND q.lesson_id = ${f.lessonId}` : sql``}
-      ${f.pool ? sql`AND q.pool = ${f.pool}` : sql``} ORDER BY q.code LIMIT ${limit}`
+      ${f.pool ? sql`AND q.pool = ${f.pool}` : sql``} ORDER BY q.code LIMIT ${limit} OFFSET ${offset}`
 }
 
 /** المستهدف لكل درس: 15 سهل و30 صعب (البسيط والصعب ومحاولة تانية نصها جديد) */

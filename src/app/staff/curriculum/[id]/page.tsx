@@ -14,7 +14,7 @@ export default async function SubjectPage({ params }: PageProps<'/staff/curricul
   if (!s) notFound()
   const tree = await curriculumTree(id, cohort.id)
   const files = new Map(await Promise.all(tree.flatMap((c) => c.lessons).map(async (l) => [l.id, await lessonFiles(l.id, cohort.id)] as const)))
-  return <Page title={s.name}>
+  return <Page title={s.name} sub="Chapters, lessons and study files" back={{ href: '/staff/curriculum', label: 'Curriculum' }}>
     {tree.map((c, i) => <Section key={c.id} title={`Chapter ${i + 1}: ${c.title}`} note={c.code}>
       <ul className="divide-y divide-line border-y border-line">{c.lessons.map((l) => <li key={l.id}><details><summary className="flex flex-wrap items-center justify-between gap-2 py-3"><span>{l.title} <bdi className="text-sm text-soft">{l.code}</bdi></span><Tag tone={l.files ? 'green' : 'amber'}>{l.files ? 'File uploaded' : 'No file'}</Tag></summary><div className="grid gap-5 pb-5 lg:grid-cols-2">
         <div className="grid content-start gap-3"><h3>Study files</h3>{files.get(l.id)!.map((f) => <div key={f.id} className="flex items-center justify-between gap-3"><a className="link" href={`/api/files/${f.id}`} target="_blank">{f.title}</a><ActionForm action={A.removeFileAction} submit="Remove" button="btn btn-line btn-sm" hidden={{ file: f.id }} confirm="Students will no longer see this file. Are you sure?" /></div>)}

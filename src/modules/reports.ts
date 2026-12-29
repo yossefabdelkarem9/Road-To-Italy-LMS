@@ -7,7 +7,7 @@ import type { Kind } from './exams/catalog'
 
 /** حدود المتابعة المكتوبة في المتطلبات */
 export const PASS_PERCENT = 70
-const LATE_HOURS = 48
+export const LATE_HOURS = 48
 
 export type ScoreRow = { attempt_id: number; exam_id: number; kind: Kind; title: string; number: number; score: number; max: number; finished_at: Date; subject: string | null; subject_id: number | null }
 export const studentScores = (studentId: number, cohortId: number, teacherId?: number) => sql<ScoreRow[]>`

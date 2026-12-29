@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { waLink } from '@/components/wa'
 import { Page } from '@/components/ui'
 import { studentContext } from '@/lib/student'
+import { getContact } from '@/modules/support'
 
 const TEXT = {
   pending: ['Your account is waiting for activation', 'We have your details. Transfer the first payment and send the receipt to the team, and they will activate your account. This page then opens by itself.'],
@@ -13,6 +15,7 @@ const TEXT = {
 export default async function Waiting() {
   const { enrollment } = await studentContext()
   if (enrollment.access === 'open') redirect('/learn')
+  const contact = await getContact()
   const [title, body] = TEXT[enrollment.access]
-  return <Page title={title}><p className="max-w-prose">{body}</p><p className="flex gap-4"><Link className="link" href="/account">Account and payments</Link>{enrollment.access === 'ended' && <Link className="link" href="/progress">My scores</Link>}</p></Page>
+  return <Page title={title}><p className="max-w-prose">{body}</p>{contact.whatsapp && ['pending', 'overdue'].includes(enrollment.access) && <a className="btn w-fit" href={waLink(contact.whatsapp)} target="_blank" rel="noopener">Send the receipt on WhatsApp</a>}<p className="flex flex-wrap gap-4"><Link className="link" href="/account">Account and payments</Link><Link className="link" href="/support">Contact the team</Link>{enrollment.access === 'ended' && <Link className="link" href="/progress">My scores</Link>}</p></Page>
 }

@@ -15,6 +15,7 @@ import * as Cat from '@/modules/exams/catalog'
 import * as R from '@/modules/reports'
 import * as V from '@/modules/reviews'
 import * as S from '@/modules/sessions'
+import { saveContact } from '@/modules/support'
 
 type F = ReturnType<typeof read>
 /** كل عمليات الفريق بتعدي من هنا، فمفيش action من غير تأكد من الدور */
@@ -152,6 +153,7 @@ export async function parentReportAction(_: ActionState, form: FormData): A { re
 export async function statementAction(_: ActionState, form: FormData): A { return staff(form, async (f, u) => { await R.issueStatement((await E.currentCohort()).id, f.id('teacher'), f.date('from', 'the start date'), f.date('to', 'the end date'), u.id); return 'Statement issued and saved' }) }
 
 // ===== الإعدادات =====
+export async function contactAction(_: ActionState, form: FormData): A { return staff(form, async (f) => { await saveContact({ whatsapp: f.opt('whatsapp', 30), email: f.email('email'), hours: f.opt('hours', 120) }); return 'Contact details saved' }) }
 export async function cohortAction(_: ActionState, form: FormData): A {
   return staff(form, async (f, u) => {
     const id = f.optId('id')

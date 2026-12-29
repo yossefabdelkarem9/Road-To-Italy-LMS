@@ -8,6 +8,7 @@ import { issueCertificate } from '@/modules/certificates'
 import { changeTeacher, openEnrollment } from '@/modules/enrollment'
 import { declineRetry, markStudied } from '@/modules/exams/attempts'
 import { deleteNote, saveNote, seconds } from '@/modules/notes'
+import { addTask, removeTask, setTaskDone } from '@/modules/plan'
 import { ask } from '@/modules/qa'
 import { saveReview } from '@/modules/reviews'
 import { setSaved } from '@/modules/saved'
@@ -62,4 +63,15 @@ export async function certificateAction(_: ActionState, form: FormData) {
 export async function saveQuestionAction(_: ActionState, form: FormData) {
   // من غير run عشان تحديث الصفحة كان هيغير أسئلة التدريب وهو لسه بيحل
   try { const u = await requireRole('student'); const f = read(form); await setSaved(u.id, f.str('code', 'the question', 60), f.on('on')); return null } catch (e) { unstable_rethrow(e); return failure(e) }
+}
+
+// ===== خطة المذاكرة =====
+export async function taskAction(_: ActionState, form: FormData) {
+  return run(['student'], async (u) => { const f = read(form); await openEnrollment(u.id); await addTask(u.id, f.str('title', 'the task', 160), f.date('due_on', 'the date')); return 'Task added' })
+}
+export async function taskDoneAction(_: ActionState, form: FormData) {
+  return run(['student'], async (u) => { const f = read(form); await setTaskDone(u.id, f.id('id'), f.on('on')) })
+}
+export async function removeTaskAction(_: ActionState, form: FormData) {
+  return run(['student'], (u) => removeTask(u.id, read(form).id('id')))
 }

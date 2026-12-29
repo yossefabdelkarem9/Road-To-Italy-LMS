@@ -164,7 +164,7 @@ test('full mock: 60 questions in the IMAT distribution, one attempt, and hidden 
   await expect(page.getByText('once every student has finished')).toBeVisible()
   await expect(page.getByText('Explanation', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Start the second attempt' })).toHaveCount(0)
-  await page.goto('/progress'); await expect(page.getByText('Full mock 1')).toBeVisible()
+  await page.goto('/progress?tab=scores'); await expect(page.getByText('Full mock 1')).toBeVisible()
 })
 
 test('recording with the watermark, a question with an image, and notifications', async ({ browser }) => {
@@ -215,7 +215,7 @@ test('device limit: the third is refused, and it works once the team removes one
   const staff = await as(browser, WHO.staff)
   accept(staff)
   const [u] = await db`SELECT id FROM users WHERE full_name = 'Youssef Ibrahim'`
-  await staff.goto(`/staff/students/${u.id}`)
+  await staff.goto(`/staff/students/${u.id}?tab=account`)
   await section(staff, 'Devices').getByRole('button', { name: 'Remove device' }).first().click()
   await expect(section(staff, 'Devices').getByRole('button', { name: 'Remove device' })).toHaveCount(1)
   // الزرار بيتغير اسمه وهو شغال، فبنستنى القاعدة نفسها

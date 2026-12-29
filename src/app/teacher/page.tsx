@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import { BarList, Stats } from '@/components/bars'
+import { StartGuide } from '@/components/start-guide'
 import { Empty, Page, Section, Tag } from '@/components/ui'
 import { dateTime, day, percent } from '@/lib/format'
 import { cohortContext } from '@/lib/staff'
 import { classAttendance, lessonAverages } from '@/modules/analytics'
 import { announcements } from '@/modules/announcements'
+import { gettingStarted } from '@/modules/onboarding'
 import { responseStats, teacherQuestions } from '@/modules/qa'
 import { teacherStudents } from '@/modules/reports'
 import { upcoming } from '@/modules/sessions'
@@ -12,12 +14,13 @@ import { upcoming } from '@/modules/sessions'
 export const metadata = { title: 'Dashboard' }
 export default async function Teacher() {
   const { user, cohort } = await cohortContext('teacher')
-  const [open, next, students, lessons, att, stats, news] = await Promise.all([teacherQuestions(user.id, true), upcoming(cohort.id, { teacherId: user.id, limit: 4 }), teacherStudents(user.id, cohort.id), lessonAverages(cohort.id, user.id), classAttendance(cohort.id, user.id), responseStats(cohort.id, user.id), announcements(cohort.id, { teacherId: user.id, limit: 3 })])
+  const [open, next, students, lessons, att, stats, news, start] = await Promise.all([teacherQuestions(user.id, true), upcoming(cohort.id, { teacherId: user.id, limit: 4 }), teacherStudents(user.id, cohort.id), lessonAverages(cohort.id, user.id), classAttendance(cohort.id, user.id), responseStats(cohort.id, user.id), announcements(cohort.id, { teacherId: user.id, limit: 3 }), gettingStarted(user, cohort.id)])
   const seen = att.reduce((n, a) => n + a.attended, 0), all = att.reduce((n, a) => n + a.total, 0)
   const need = students.filter((s) => s.avg !== null && s.avg < 70).sort((a, b) => a.avg! - b.avg!)
   const live = next.find((s) => s.status === 'live')
   return <Page title={`Hello, ${user.full_name}`} sub={cohort.name}>
     {live && <Link href={`/teacher/sessions/${live.id}`} className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-rosso p-5 text-white no-underline hover:bg-rosso-deep"><span><b className="font-display text-lg font-semibold">{live.lesson}</b><br />Your class is live now</span><span className="rounded-md bg-white px-4 py-2 font-medium text-[#a32a21]">Open the class</span></Link>}
+    <StartGuide items={start} />
     <Stats items={[
       { label: 'Questions to answer', value: open.length, note: open[0] ? `Next deadline ${dateTime(new Date(open[0].due_at))}` : 'All answered', href: '/teacher/questions' },
       { label: 'My students', value: students.length, note: need.length ? `${need.length} under 70%` : undefined, href: '/teacher/students' },

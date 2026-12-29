@@ -1,15 +1,12 @@
-import Link from 'next/link'
+import { ClassList } from '@/components/class-list'
 import { SessionForm } from '@/components/session-form'
-import { SessionTag } from '@/components/session-tag'
-import { Fold, Page, Table } from '@/components/ui'
-import { dateTime } from '@/lib/format'
+import { Fold, Page } from '@/components/ui'
 import { cohortContext } from '@/lib/staff'
 import { allSessions } from '@/modules/sessions'
 
 export const metadata = { title: 'Classes' }
-export default async function Sessions() {
+export default async function Sessions({ searchParams }: PageProps<'/staff/sessions'>) {
   const { cohort } = await cohortContext('staff')
   const rows = await allSessions(cohort.id)
-  return <Page title="Classes"><div className="card"><Fold title="Add class" open={rows.length === 0}><SessionForm cohortId={cohort.id} /></Fold></div>
-    <div className="card"><Table head={['Lesson', 'Teacher', 'Date', 'Status']} empty="No classes yet.">{rows.map((s) => <tr key={s.id}><td><Link className="link" href={`/staff/sessions/${s.id}`}>{s.lesson}</Link><br /><span className="text-soft">{s.subject}</span></td><td>{s.teacher}</td><td className="whitespace-nowrap">{dateTime(s.scheduled_start)}</td><td><SessionTag s={s} /></td></tr>)}</Table></div></Page>
+  return <Page title="Classes" sub="Open a class to start it, end it, or add its recording."><div className="card"><Fold title="Add class" open={rows.length === 0}><SessionForm cohortId={cohort.id} /></Fold></div><ClassList rows={rows} base="/staff/sessions" tab={(await searchParams).tab} /></Page>
 }

@@ -21,5 +21,5 @@ export default async function Curriculum() {
       <ul className="grid gap-2">{mine.length === 0 && <li className="text-rosso">No teacher, so it will not appear at sign-up</li>}{mine.map((t) => <li key={t.id} className="flex items-center justify-between gap-3"><span>{t.full_name}</span><ActionForm action={subjectTeacherAction} submit="Remove" button="btn btn-line btn-sm" hidden={{ subject: s.id, teacher: t.id, on: 0 }} /></li>)}</ul>
       {free.length > 0 && <Fold title="Add teacher"><ActionForm action={subjectTeacherAction} submit="Add" button="btn btn-line btn-sm" hidden={{ subject: s.id, on: 1 }}><Select label="Teacher" name="teacher">{free.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</Select></ActionForm></Fold>}
       <Fold title="Edit subject"><ActionForm action={subjectAction} submit="Save" hidden={{ id: s.id }}><Fields s={s} /></ActionForm></Fold></Section> })}</div>
-    <Section title="New subject"><ActionForm action={subjectAction} submit="Add subject" reset className="grid gap-4 sm:grid-cols-3"><Fields /></ActionForm></Section></Page>
+    <div className="card"><Fold title="Add a subject" open={subjects.length === 0}><ActionForm action={subjectAction} submit="Add subject" reset className="grid gap-4 sm:grid-cols-3"><Fields /></ActionForm></Fold></div></Page>
 }

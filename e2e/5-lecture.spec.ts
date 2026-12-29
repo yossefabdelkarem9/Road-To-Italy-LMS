@@ -47,7 +47,7 @@ test('class chat: a student and the teacher talk live, with reply, like, pin, re
   await expect(ahmed.getByRole('article').getByText('Is this one valid?', { exact: true })).toHaveCount(0)
   // الفريق بيرجعه
   const staff = await as(browser, WHO.staff)
-  await staff.goto(`/staff/students/${(await db`SELECT id FROM users WHERE full_name = 'Ahmed Mohamed'`)[0].id}`)
+  await staff.goto(`/staff/students/${(await db`SELECT id FROM users WHERE full_name = 'Ahmed Mohamed'`)[0].id}?tab=account`)
   await staff.getByRole('button', { name: 'Allow writing again' }).click()
   await expect(ahmed.getByRole('textbox', { name: 'Message' })).toBeVisible()
   await galal.getByRole('button', { name: 'Pause chat' }).click()

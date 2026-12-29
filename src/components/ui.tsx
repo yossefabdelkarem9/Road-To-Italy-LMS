@@ -1,12 +1,15 @@
+import { ChevronLeft } from 'lucide-react'
 import Link from 'next/link'
 import { count, percent, score } from '@/lib/format'
 
 const TONE = { green: 'bg-ok-soft text-ok', blue: 'bg-sky text-azure', red: 'bg-blush text-rosso', amber: 'bg-sand text-ochre', gray: 'bg-paper text-soft', dark: 'bg-navy text-white' }
 export const Tag = ({ tone = 'gray', children }: { tone?: keyof typeof TONE; children: React.ReactNode }) => <span className={`tag ${TONE[tone]}`}>{children}</span>
 
-export function Page({ title, sub, actions, children }: { title: string; sub?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
+/** back = الصفحة الأم، في كل صفحة تفاصيل */
+export function Page({ title, sub, actions, back, children }: { title: string; sub?: React.ReactNode; actions?: React.ReactNode; back?: { href: string; label: string }; children: React.ReactNode }) {
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
+      {back && <nav aria-label="Back" className="-mb-3"><Link href={back.href} className="inline-flex items-center gap-1 text-sm text-soft no-underline hover:text-azure"><ChevronLeft aria-hidden className="size-4" />{back.label}</Link></nav>}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0"><h1>{title}</h1>{sub && <p className="mt-1.5 max-w-prose text-soft">{sub}</p>}</div>
         {actions}
@@ -19,6 +22,21 @@ export function Page({ title, sub, actions, children }: { title: string; sub?: R
 export function Section({ title, id, note, children }: { title: string; id?: string; note?: React.ReactNode; children: React.ReactNode }) {
   return <section id={id} className="card grid content-start gap-4 [&>*]:min-w-0"><div><h2>{title}</h2>{note && <p className="text-sm text-soft">{note}</p>}</div>{children}</section>
 }
+
+/** تبويبات بلينكات: كل تبويب ليه عنوانه، فينفع يتبعت ويرجعله زرار الرجوع */
+export function Tabs({ base, now, items, label = 'Sections' }: { base: string; now: string; items: { key: string; label: string; count?: number; alert?: boolean }[]; label?: string }) {
+  return <nav aria-label={label} className="-mx-4 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"><ul className="flex w-max gap-1">{items.map((i, n) => { const on = i.key === now; return <li key={i.key}><Link href={n === 0 ? base : `${base}${base.includes('?') ? '&' : '?'}tab=${i.key}`} scroll={false} aria-current={on ? 'page' : undefined}
+    className={`flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 no-underline ${on ? 'border-azure font-semibold text-azure' : 'border-transparent text-soft hover:text-ink'}`}>{i.label}{i.count !== undefined && i.count > 0 && <span className={`num rounded px-1.5 text-xs font-medium ${i.alert ? 'bg-rosso text-white' : 'bg-line text-ink'}`}>{i.count}</span>}</Link></li> })}</ul></nav>
+}
+export const tabOf = <T extends string>(v: string | string[] | undefined, keys: readonly T[]): T => keys.find((k) => k === v) ?? keys[0]
+
+export function Pager({ base, page, pages }: { base: string; page: number; pages: number }) {
+  if (pages < 2) return null
+  const to = (n: number) => `${base}${base.includes('?') ? '&' : '?'}page=${n}`
+  return <nav aria-label="Pages of results" className="flex items-center justify-between gap-3">{page > 1 ? <Link className="btn btn-line btn-sm" href={to(page - 1)}>Previous</Link> : <span />}<span className="num text-sm text-soft">Page {page} of {pages}</span>{page < pages ? <Link className="btn btn-line btn-sm" href={to(page + 1)}>Next</Link> : <span />}</nav>
+}
+/** تحميل ملف من مسار الـ API، فلازم a مش Link */
+export const Download = ({ href, children = 'Download Excel' }: { href: string; children?: string }) => <a className="btn btn-line btn-sm" href={href} download>{children}</a>
 
 export const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-soft">{children}</p>
 

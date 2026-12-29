@@ -14,7 +14,7 @@ export default async function SessionPage({ params }: PageProps<'/staff/sessions
   const attendance = await attendanceFor(s.id)
   const present = attendance.filter((a) => a.present).length
   return (
-    <Page title={s.lesson} sub={`${s.subject}, ${s.teacher}`} actions={<SessionTag s={s} />}>
+    <Page title={s.lesson} sub={`${s.subject}, ${s.teacher}`} back={{ href: '/staff/sessions', label: 'Classes' }} actions={<SessionTag s={s} />}>
       {s.status === 'scheduled' && <Section title="Broadcast" note="Start the YouTube stream first, then press “Start class” to show it to students."><ActionForm action={A.startSessionAction} submit="Start class" button="btn btn-red" hidden={{ id: s.id }} /><Fold title="Edit time or link" open><SessionForm cohortId={s.cohort_id} s={s} /></Fold><Fold title="Cancel class"><ActionForm action={A.cancelSessionAction} submit="Cancel class" button="btn btn-red btn-sm" hidden={{ id: s.id }} confirm="Students will no longer see this class. Are you sure?" /></Fold></Section>}
       {s.status === 'live' && <Section title="Class is live" note="When you press “End class”, the stream closes and the quick quiz opens for every student."><ActionForm action={A.endSessionAction} submit="End class" button="btn btn-red" hidden={{ id: s.id }} confirm="The quick quiz opens for students immediately. Has the class finished?" /></Section>}
       {s.status === 'ended' && <Section title="Recording"><ol className="grid gap-5">

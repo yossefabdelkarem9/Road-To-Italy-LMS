@@ -128,13 +128,14 @@ test('teacher profile: edits show on the public page', async ({ browser }) => {
 
 test('study goal, changing the password, and logging in by email with the new one', async ({ browser }) => {
   const page = await as(browser, WHO.omar, PHONE)
-  await page.goto('/progress')
+  await page.goto('/progress?tab=study')
   await page.getByLabel('Weekly goal').selectOption('6')
   await page.getByRole('button', { name: 'Save goal' }).click()
   await expect(page.getByText('Goal saved')).toBeVisible()
   await expect(page.getByText(/of 6 study days/)).toBeVisible()
   await page.getByLabel('Your menu').click()
   await page.getByRole('link', { name: 'My account' }).click()
+  await page.getByRole('link', { name: 'Email and password' }).click()
   const box = section(page, 'Password')
   const change = async (current: string) => { await box.getByLabel('Current password').fill(current); await box.getByLabel(/^New password/).first().fill('newpass99'); await box.getByLabel('New password again').fill('newpass99'); await box.getByRole('button', { name: 'Change password' }).click() }
   await change('wrong-one')

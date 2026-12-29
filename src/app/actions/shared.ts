@@ -1,4 +1,5 @@
 'use server'
+import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import { failure, read, run, type ActionState } from '@/lib/action'
 import { invalid } from '@/lib/errors'
@@ -6,7 +7,9 @@ import { saveImage } from '@/lib/storage'
 import * as N from '@/modules/announcements'
 import { changeEmail, changePassword, requestReset, saveProfile } from '@/modules/auth'
 import { currentCohort } from '@/modules/enrollment'
+import { hideGuide } from '@/modules/onboarding'
 import { hide, reply } from '@/modules/qa'
+import * as H from '@/modules/support'
 
 const ALL = ['student', 'teacher', 'staff'] as const
 
@@ -66,4 +69,22 @@ export async function forgotAction(_: ActionState, form: FormData): Promise<Acti
     after(() => requestReset(email).catch(console.error))
     return { ok: 'If an account uses this email, a link is on its way. It works for 24 hours.' }
   } catch (e) { return failure(e) }
+}
+
+// ===== المساعدة والدعم =====
+export async function newTicketAction(_: ActionState, form: FormData) {
+  return run(['student', 'teacher'], async (u) => {
+    const f = read(form)
+    const id = await H.openTicket(u, { category: f.one('category', Object.keys(H.CATEGORY) as H.Category[]), subject: f.str('subject', 'a title', 120), body: f.str('body', 'what happened', 4000), image: await saveImage(form, 'image') })
+    redirect(`/support/${id}`)
+  })
+}
+export async function ticketReplyAction(_: ActionState, form: FormData) {
+  return run([...ALL], async (u) => { const f = read(form); await H.replyTicket(f.id('id'), u, f.str('body', 'your message', 4000), await saveImage(form, 'image')); return 'Sent' })
+}
+export async function closeTicketAction(_: ActionState, form: FormData) {
+  return run([...ALL], async (u) => { await H.closeTicket(read(form).id('id'), u); return 'Request closed' })
+}
+export async function hideGuideAction() {
+  await run([...ALL], async (u) => { await hideGuide(u.id) })
 }

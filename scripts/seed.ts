@@ -1,4 +1,5 @@
 import { sql, tx } from '../src/lib/db'
+import { cairoDay } from '../src/lib/format'
 import { save } from '../src/lib/storage'
 import { hashPassword } from '../src/modules/auth'
 import { writeQuestion } from '../src/modules/bank'
@@ -11,6 +12,8 @@ import { publish } from '../src/modules/announcements'
 import { issueCertificate } from '../src/modules/certificates'
 import { prepareParentReports } from '../src/modules/reports'
 import { demoQuestion } from './demo-questions'
+import { addTask } from '../src/modules/plan'
+import { closeTicket, openTicket, replyTicket, saveContact } from '../src/modules/support'
 
 /** بيانات تجريبية كاملة. بيشتغل على قاعدة فاضية بس، ومش في الإنتاج */
 if (process.env.NODE_ENV === 'production') throw new Error('Demo data is not allowed in production.')
@@ -149,7 +152,10 @@ for (const [i, name] of NAMES.entries()) {
 /** بيحل امتحان بنسبة صح معينة، وبيرجع تاريخ المحاولة لورا */
 async function solve(s: U, code: string, kind: string, accuracy: number, hoursAgo: number) {
   const [e] = await sql<{ id: number }[]>`SELECT e.id FROM exams e JOIN lessons l ON l.id = e.lesson_id WHERE l.code = ${code} AND e.kind = ${kind}`
-  const a = await startAttempt(s.id, e.id)
+  await take(s, e.id, accuracy, hoursAgo)
+}
+async function take(s: U, exam: number, accuracy: number, hoursAgo: number) {
+  const a = await startAttempt(s.id, exam)
   const items = await sql<{ position: number; right: number; wrong: number }[]>`SELECT i.position, (SELECT id FROM question_options o WHERE o.question_id = i.question_id AND is_correct) AS right,
     (SELECT id FROM question_options o WHERE o.question_id = i.question_id AND NOT is_correct ORDER BY position LIMIT 1) AS wrong FROM attempt_items i WHERE attempt_id = ${a} ORDER BY 1`
   const ok = Math.round(items.length * accuracy)
@@ -182,6 +188,15 @@ await journey(salma, 'BIO-01-01', [0.5, 0.8, 0.6], 14, 'hard')
 await journey(omar, 'BIO-01-01', [0.4, 0.6, 0.4], 13, 'hard')
 await journey(ziad, 'BIO-01-01', [0.7, 0.8, 0.5], 15, 'hard')
 await journey(farida, 'BIO-01-01', [0.8, 0.9, 0.7], 15, 'hard')
+await journey(ahmed, 'LOGIC-01-01', [0.8, 0.9, 0.7], 5, 'simple')
+await journey(salma, 'CHEM-01-01', [0.6, 0.8, 0.7], 11, 'hard')
+await journey(salma, 'BIO-01-02', [0.8, 0.9, 0.75], 5, 'hard')
+await journey(salma, 'ENG-01-01', [0.9, 1, 0.85], 2, 'hard')
+await journey(omar, 'ENG-01-01', [0.5, 0.6, 0], 3, 'simple')
+await journey(farida, 'ENG-01-01', [0.6, 0.7, 0], 3, 'simple')
+const chapterExam = async (code: string) => (await sql<{ id: number }[]>`SELECT e.id FROM exams e JOIN chapters c ON c.id = e.chapter_id WHERE e.kind = 'chapter' AND c.code = ${code}`)[0].id
+const culture = await chapterExam('ENG-03')
+for (const [s, acc] of [[ahmed, 0.72], [mariam, 0.95], [salma, 0.8], [omar, 0.45], [farida, 0.62]] as const) await take(s, culture, acc, 14)
 await setBlocked(farida.enrollment, true, owner.id)
 await sql`UPDATE installments SET due_on = ${await day(-10)} WHERE enrollment_id = ${ziad.enrollment} AND number = 2`
 
@@ -203,6 +218,7 @@ const full = await scheduleExam({ cohort_id: cohort.id, kind: 'full', subject_id
 const short = await generateFull(full, owner.id)
 if (short.length) throw new Error('demo bank too small for a full exam')
 await publishFull(full, owner.id)
+for (const [s, acc] of [[youssef, 0.84], [salma, 0.71], [omar, 0.42]] as const) await take(s, full, acc, 2)
 await scheduleExam({ cohort_id: cohort.id, kind: 'full', subject_id: null, title: 'Full mock 2', opens_at: ago(-11 * D), closes_at: ago(-13 * D) }, owner.id)
 await prepareParentReports(cohort)
 
@@ -246,6 +262,18 @@ const [mitosis] = await sql<{ id: number; lesson_id: number }[]>`SELECT s.id, s.
 await talk(mitosis.id, [[mona, 'The recording and the study file will be on this page after the class.'], [ahmed, 'Thank you doctor'], [mariam, 'The diagram at the end was very helpful']])
 for (const [at, body] of [[312, 'Mitochondria and chloroplasts have their own DNA. Comes up often.'], [1145, 'Rough ER has ribosomes, smooth ER makes lipids.']] as const)
   await sql`INSERT INTO notes (user_id, lesson_id, session_id, at_seconds, body) VALUES (${ahmed.id}, ${mitosis.lesson_id}, ${mitosis.id}, ${at}, ${body})`
+
+// ===== الدعم والمهام وبيانات التواصل =====
+await saveContact({ whatsapp: '+12025550100', email: 'team@roadtoitaly.test', hours: 'every day, 10 am to 10 pm' })
+const t1 = await openTicket(ahmed, { category: 'exam', subject: 'My internet stopped during the hard quiz', body: 'I lost the connection for about five minutes in the hard quiz on cell structure. My answers were saved, but the time ran out. Can I get another try?', image: null })
+await replyTicket(t1, owner, 'We checked and your answers reached us up to question 14. You still have your second attempt, so take it when your connection is stable. If it drops again, write here at once and we add the lost time.', null)
+await openTicket(salma, { category: 'content', subject: 'A label is missing in the study file', body: 'In the cell structure file, the last diagram has an arrow with no name next to it. Is it the Golgi body?', image: null })
+await openTicket(mona, { category: 'class', subject: 'Move Thursday’s class one hour later', body: 'I have a faculty meeting that ends at 6. Can we start at 7 this Thursday only?', image: null })
+const t4 = await openTicket(mariam, { category: 'payment', subject: 'Receipt for the second payment', body: 'I paid by InstaPay yesterday. Did it arrive?', image: null })
+await replyTicket(t4, owner, 'Yes, it is recorded. You can see it in your account.', null)
+await closeTicket(t4, mariam)
+await addTask(ahmed.id, 'Revise the cell membrane notes', cairoDay())
+await addTask(ahmed.id, 'Learn 20 new English words', cairoDay(ago(-3 * D)))
 
 console.log(`\nDemo data is ready. Every account uses the password: ${PASSWORD}\n`)
 console.table((await sql<{ role: string; name: string; email: string; mobile: string }[]>`SELECT CASE WHEN is_owner THEN 'owner' WHEN role = 'staff' THEN 'admin' ELSE role::text END AS role, full_name AS name, email, replace(phone, '+2', '') AS mobile FROM users ORDER BY id`).map((x) => ({ ...x })))
