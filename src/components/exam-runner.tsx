@@ -1,4 +1,5 @@
 'use client'
+import { Check, ChevronLeft, ChevronRight, CloudOff, Flag, LayoutGrid, Strikethrough } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { attemptForRunner } from '@/modules/exams/attempts'
 
@@ -21,6 +22,9 @@ export function ExamRunner({ attempt }: { attempt: Attempt }) {
   const [left, setLeft] = useState(attempt.deadlineAt - attempt.serverNow)
   const [save, setSave] = useState<'saved' | 'saving' | 'offline'>('saved')
   const [ending, setEnding] = useState(false)
+  // علامات الطالب لنفسه: على الجهاز بس، ومالهاش علاقة بالدرجة
+  const [flags, setFlags] = useState<number[]>([])
+  const [out, setOut] = useState<number[]>([])
   const [error, setError] = useState('')
   const pending = useRef<Pending>({})
   const seq = useRef(Math.max(0, ...items.map((i) => i.seq)))
@@ -30,7 +34,7 @@ export function ExamRunner({ attempt }: { attempt: Attempt }) {
   const heading = useRef<HTMLHeadingElement>(null)
 
   const persist = () => { try { localStorage.setItem(key, JSON.stringify(pending.current)) } catch { /* وضع التصفح الخفي */ } }
-  const finish = useCallback(() => { try { localStorage.removeItem(key) } catch { /* عادي */ } window.location.replace(`/attempts/${attempt.id}/result`) }, [attempt.id, key])
+  const finish = useCallback(() => { try { localStorage.removeItem(key); localStorage.removeItem(`${key}-marks`) } catch { /* عادي */ } window.location.replace(`/attempts/${attempt.id}/result`) }, [attempt.id, key])
 
   const flush = useCallback((): Promise<void> => {
     if (flushing.current) return flushing.current
@@ -73,6 +77,9 @@ export function ExamRunner({ attempt }: { attempt: Attempt }) {
         seq.current = Math.max(seq.current, a.seq)
         setAnswers((x) => ({ ...x, [+p]: a.optionId }))
       }
+      const marks = JSON.parse(localStorage.getItem(`${key}-marks`) ?? '{}')
+      if (Array.isArray(marks.flags)) setFlags(marks.flags)
+      if (Array.isArray(marks.out)) setOut(marks.out)
     } catch { /* تخزين تالف */ }
     flush()
     const retry = setInterval(flush, 5000)
@@ -122,49 +129,79 @@ export function ExamRunner({ attempt }: { attempt: Attempt }) {
     persist(); flush()
   }
   const go = (i: number) => { setAt(i); dialog.current?.close(); window.scrollTo(0, 0); heading.current?.focus({ preventScroll: true }) }
+  const mark = (f: number[], o: number[]) => { setFlags(f); setOut(o); try { localStorage.setItem(`${key}-marks`, JSON.stringify({ flags: f, out: o })) } catch { /* وضع التصفح الخفي */ } }
+  const toggle = (list: number[], n: number) => list.includes(n) ? list.filter((x) => x !== n) : [...list, n]
 
   const item = items[at]
   const blank = items.filter((i) => answers[i.position] === null)
   const low = left < 5 * 60_000
+  const flagged = flags.includes(item.position)
+
+  // الكيبورد: A–E أو 1–5 للاختيار، الأسهم للتنقل، F للعلامة
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || ending || dialog.current?.open) return
+      // e.code عشان يشتغل والكيبورد عربي
+      const n = e.code.startsWith('Digit') ? Number(e.code[5]) - 1 : 'ABCDE'.indexOf(e.code.replace('Key', ''))
+      if (n >= 0 && item.options[n]) choose(item.position, item.options[n].id)
+      else if (e.code === 'KeyF') mark(toggle(flags, item.position), out)
+      else if (e.code === 'ArrowLeft' && at < items.length - 1) go(at + 1)
+      else if (e.code === 'ArrowRight' && at > 0) go(at - 1)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const cells = <ol className="grid grid-cols-6 gap-2 sm:grid-cols-8 lg:grid-cols-6">{items.map((x, i) => { const f = flags.includes(x.position), done = answers[x.position] !== null; return <li key={x.position}><button onClick={() => go(i)} aria-label={`سؤال ${i + 1}، ${done ? 'متجاوب' : 'فاضي'}${f ? '، عليه علامة' : ''}`} aria-current={i === at || undefined}
+    className={`num relative h-10 w-full rounded-md border text-sm font-medium ${done ? 'border-azure bg-azure text-white' : 'border-[#a9b7cb] bg-white hover:border-azure'} ${i === at ? 'outline-2 outline-offset-2 outline-navy' : ''}`}>{i + 1}{f && <Flag aria-hidden className="absolute -end-1 -top-1 size-4 fill-[#f0a500] text-[#855900]" />}</button></li> })}</ol>
+  const status = <p className="num text-sm text-soft">جاوبت {items.length - blank.length} من {items.length}{flags.length > 0 && `، وعلّمت على ${flags.length}`}</p>
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 bg-pine-deep text-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2.5">
-          <div className="min-w-0"><p className="truncate font-medium">{attempt.title}</p>
-            <p role="status" className={`text-xs ${save === 'offline' ? 'text-[#ffd98a]' : 'text-white/75'}`}>{save === 'saved' ? 'كل إجاباتك محفوظة' : save === 'saving' ? 'بيتحفظ...' : 'مفيش نت. كمّل، وهنبعت إجاباتك لما يرجع'}</p></div>
-          <p role="timer" aria-label="الوقت الفاضل" dir="ltr" className={`num rounded-lg px-3 py-1 font-display text-xl font-semibold ${low ? 'bg-rosso' : 'bg-white/10'}`}>{clock(left)}</p>
+    <div className="flex min-h-dvh flex-col bg-white">
+      <header className="sticky top-0 z-10 bg-navy text-white">
+        <div className="wrap flex h-16 items-center justify-between gap-3">
+          <div className="min-w-0"><p className="truncate font-display font-medium">{attempt.title}</p>
+            <p role="status" className={`flex items-center gap-1.5 text-xs ${save === 'offline' ? 'text-[#ffd98a]' : 'text-white/80'}`}>{save === 'offline' ? <CloudOff aria-hidden className="size-3.5" /> : <Check aria-hidden className="size-3.5" />}{save === 'saved' ? 'كل إجاباتك محفوظة' : save === 'saving' ? 'بيتحفظ...' : 'مفيش نت. كمّل، وهنبعت إجاباتك لما يرجع'}</p></div>
+          <div className="flex items-center gap-3"><p role="timer" aria-label="الوقت الفاضل" dir="ltr" className={`num rounded-md px-3 py-1.5 font-display text-xl font-semibold ${low ? 'bg-rosso' : 'bg-white/10'}`}>{clock(left)}</p>
+            <button className="btn btn-white btn-sm max-lg:hidden" onClick={() => dialog.current?.showModal()}>إنهاء وتسليم</button></div>
         </div>
-        <div className="h-1 bg-white/15"><div className="h-full bg-white" style={{ width: `${(100 * (items.length - blank.length)) / items.length}%` }} /></div>
+        <div className="h-1 bg-white/15"><div className="h-full bg-[#8fc0ff]" style={{ width: `${(100 * (items.length - blank.length)) / items.length}%` }} /></div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-5 px-4 py-6">
-        <div className="flex items-center justify-between gap-3"><h1 ref={heading} tabIndex={-1} className="!text-lg outline-none">سؤال <span className="num">{at + 1}</span> من <span className="num">{items.length}</span></h1>{item.section && <span className="tag bg-leaf text-pine" dir="ltr">{SECTION[item.section]}</span>}</div>
-        {error && <p role="alert" className="rounded-lg bg-blush px-3 py-2 text-rosso">{error}</p>}
-        <div className="question text-lg" lang="en" dangerouslySetInnerHTML={{ __html: item.html }} />
-        {item.image && <img src={`/api/images/${item.image}`} alt="صورة السؤال" className="max-h-96 max-w-full justify-self-center rounded-lg border border-line bg-white" />}
-        <div role="group" aria-label="الاختيارات" className="grid gap-2.5" dir="ltr" lang="en">{item.options.map((o, i) => {
-          const on = answers[item.position] === o.id
-          return <button key={o.id} aria-pressed={on} onClick={() => choose(item.position, o.id)} disabled={ending} className={`flex min-h-13 items-center gap-3 rounded-lg border-2 px-3.5 py-2.5 text-start ${on ? 'border-pine bg-leaf' : 'border-line bg-white hover:border-pine/50'}`}>
-            <span className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-medium ${on ? 'bg-pine text-white' : 'bg-mist text-soft'}`}>{'ABCDE'[i]}</span><span className="question min-w-0" dangerouslySetInnerHTML={{ __html: o.html }} /></button>
-        })}</div>
-        <p className="text-sm text-soft">الصح <bdi dir="ltr">+1.5</bdi> والغلط <bdi dir="ltr">−0.4</bdi> والفاضي صفر. دوس على اختيارك تاني عشان تلغيه.</p>
-      </main>
+      <div className="wrap grid flex-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <main className="mx-auto grid w-full max-w-3xl content-start gap-6 py-6 lg:py-10">
+          <div className="flex flex-wrap items-center gap-3"><h1 ref={heading} tabIndex={-1} className="!text-lg outline-none">سؤال <span className="num">{at + 1}</span> من <span className="num">{items.length}</span></h1>{item.section && <span className="tag bg-sky text-azure" dir="ltr">{SECTION[item.section]}</span>}
+            <button aria-pressed={flagged} onClick={() => mark(toggle(flags, item.position), out)} className={`ms-auto flex min-h-10 items-center gap-2 rounded-md px-3 text-sm ${flagged ? 'bg-sand font-medium text-ochre' : 'text-soft hover:bg-paper'}`}><Flag aria-hidden className={`size-4 ${flagged ? 'fill-[#f0a500]' : ''}`} />{flagged ? 'هتراجعه' : 'علّم للمراجعة'}</button></div>
+          {error && <p role="alert" className="rounded-md bg-blush px-3 py-2 text-rosso">{error}</p>}
+          <div className="question text-xl leading-relaxed" lang="en" dangerouslySetInnerHTML={{ __html: item.html }} />
+          {item.image && <img src={`/api/images/${item.image}`} alt="صورة السؤال" className="max-h-96 max-w-full justify-self-center rounded-md border border-line bg-white" />}
+          <div role="group" aria-label="الاختيارات" className="grid gap-3" dir="ltr" lang="en">{item.options.map((o, i) => {
+            const on = answers[item.position] === o.id, off = out.includes(o.id) && !on
+            return <div key={o.id} className={`flex items-stretch rounded-md border-2 ${on ? 'border-azure bg-sky' : 'border-line bg-white hover:border-[#8fb2e3]'}`}>
+              <button aria-pressed={on} onClick={() => choose(item.position, o.id)} disabled={ending} className="flex min-h-14 min-w-0 flex-1 items-center gap-4 px-4 py-2.5 text-start">
+                <span className={`grid size-8 shrink-0 place-items-center rounded-full border text-sm font-medium ${on ? 'border-azure bg-azure text-white' : 'border-[#a9b7cb] text-soft'}`}>{'ABCDE'[i]}</span><span className={`question min-w-0 ${off ? 'text-soft line-through opacity-70' : ''}`} dangerouslySetInnerHTML={{ __html: o.html }} /></button>
+              <button lang="ar" aria-pressed={off} aria-label={`استبعد ${'ABCDE'[i]}`} title="استبعد الاختيار" onClick={() => mark(flags, toggle(out, o.id))} className={`grid w-12 shrink-0 place-items-center rounded-md ${off ? 'text-azure' : 'text-[#7d8ba1] hover:text-ink'}`}><Strikethrough aria-hidden className="size-4.5" /></button></div>
+          })}</div>
+          <p className="text-sm text-soft">الصح <bdi dir="ltr">+1.5</bdi> والغلط <bdi dir="ltr">−0.4</bdi> والفاضي صفر. دوس على اختيارك تاني عشان تلغيه.</p>
+        </main>
+        <aside className="sticky top-24 hidden max-h-[calc(100dvh-12rem)] gap-5 overflow-y-auto border-s border-line p-2 ps-8 lg:mt-10 lg:grid"><h2>الأسئلة</h2>{cells}{status}<p className="border-t border-line pt-4 text-sm text-soft">من الكيبورد: <bdi dir="ltr">A–E</bdi> للاختيار، والأسهم للتنقل، و<bdi dir="ltr">F</bdi> للعلامة.</p></aside>
+      </div>
 
       <footer className="sticky bottom-0 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2 px-4 py-3">
-          <button className="btn btn-line" disabled={at === 0} onClick={() => go(at - 1)}>السابق</button>
-          <button className="btn btn-line" onClick={() => dialog.current?.showModal()}>كل الأسئلة</button>
-          {at < items.length - 1 ? <button className="btn" onClick={() => go(at + 1)}>التالي</button> : <button className="btn btn-red" onClick={() => dialog.current?.showModal()}>تسليم</button>}
+        <div className="wrap flex justify-between gap-2 py-3 max-lg:[&>*]:flex-1">
+          <button className="btn btn-line" disabled={at === 0} onClick={() => go(at - 1)}><ChevronRight aria-hidden className="size-4" />السابق</button>
+          <button className="btn btn-line !px-2 lg:hidden" onClick={() => dialog.current?.showModal()}><LayoutGrid aria-hidden className="size-4 max-sm:hidden" />كل الأسئلة</button>
+          {at < items.length - 1 ? <button className="btn" onClick={() => go(at + 1)}>التالي<ChevronLeft aria-hidden className="size-4" /></button> : <button className="btn" onClick={() => dialog.current?.showModal()}>تسليم</button>}
         </div>
       </footer>
 
-      <dialog ref={dialog} aria-labelledby="map-title" className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl p-5 backdrop:bg-ink/60">
-        <div className="grid gap-4">
-          <h2 id="map-title">كل الأسئلة</h2>
-          <ol className="grid grid-cols-6 gap-2 sm:grid-cols-10">{items.map((x, i) => <li key={x.position}><button onClick={() => go(i)} aria-label={`سؤال ${i + 1}، ${answers[x.position] === null ? 'فاضي' : 'متجاوب'}`} aria-current={i === at || undefined}
-            className={`num h-11 w-full rounded-lg border-2 text-sm ${answers[x.position] === null ? 'border-line bg-white' : 'border-pine bg-pine text-white'} ${i === at ? 'ring-3 ring-rosso/60' : ''}`}>{i + 1}</button></li>)}</ol>
+      <dialog ref={dialog} aria-labelledby="map-title" className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-lg p-6 text-ink backdrop:bg-ink/60">
+        <div className="grid gap-5">
+          <h2 id="map-title" className="!text-xl">كل الأسئلة</h2>
+          {cells}{status}
           <p>{blank.length ? <>لسه <b className="num">{blank.length}</b> من غير إجابة. لو سلمت، مش هتقدر ترجع لهم.</> : 'جاوبت على كل الأسئلة.'}</p>
-          <div className="flex flex-wrap gap-2"><button className="btn btn-red" disabled={ending} onClick={submit}>{ending ? 'بنسلم...' : 'سلّم الامتحان'}</button><button className="btn btn-line" onClick={() => dialog.current?.close()}>كمّل حل</button></div>
+          <div className="flex flex-wrap gap-2"><button className="btn" disabled={ending} onClick={submit}>{ending ? 'بنسلم...' : 'سلّم الامتحان'}</button><button className="btn btn-line" onClick={() => dialog.current?.close()}>كمّل حل</button></div>
           {error && <p role="alert" className="text-sm text-rosso">{error}</p>}
         </div>
       </dialog>

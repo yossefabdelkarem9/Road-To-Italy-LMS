@@ -111,7 +111,7 @@ export async function activate(enrollmentId: number, by: number, input: {
     if (input.paid_piastres > first) await pay(i2.id, input.paid_piastres - first)
     await t`UPDATE enrollments SET status = 'active', activated_at = now(), activated_by = ${by} WHERE id = ${e.id}`
     await audit(t, by, 'enrollment.activate', 'enrollments', e.id, { total: input.total_piastres, paid: input.paid_piastres })
-    await notify([e.student_id], 'activated', `activated-${e.id}`, { title: 'حسابك اتفعل. أهلًا بيك في الكورس', href: '/' }, t)
+    await notify([e.student_id], 'activated', `activated-${e.id}`, { title: 'حسابك اتفعل. أهلًا بيك في الكورس', href: '/learn' }, t)
   })
 }
 

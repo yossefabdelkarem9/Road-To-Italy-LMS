@@ -63,7 +63,7 @@ export async function disableAction(_: ActionState, form: FormData): A { return 
 
 // ===== المنهج =====
 const SECTIONS = ['', 'reading', 'logic', 'biology', 'chemistry', 'physics_math'] as const
-export async function subjectAction(_: ActionState, form: FormData): A { return staff(form, (f, u) => C.saveSubject({ id: f.optId('id') ?? undefined, code: f.str('code', 'الكود', 20), name: f.str('name', 'الاسم', 60), section: f.one('section', SECTIONS) || null }, u.id)) }
+export async function subjectAction(_: ActionState, form: FormData): A { return staff(form, (f, u) => C.saveSubject({ id: f.optId('id') ?? undefined, code: f.str('code', 'الكود', 20), name: f.str('name', 'الاسم', 60), section: f.one('section', SECTIONS) || null, summary: f.opt('summary', 400), outcomes: f.opt('outcomes', 1500) }, u.id)) }
 export async function subjectTeacherAction(_: ActionState, form: FormData): A { return staff(form, async (f, u) => C.setSubjectTeacher((await E.currentCohort()).id, f.id('subject'), f.id('teacher'), f.on('on'), u.id)) }
 export async function chapterAction(_: ActionState, form: FormData): A { return staff(form, (f) => C.saveChapter({ id: f.optId('id') ?? undefined, subject_id: f.id('subject'), code: f.str('code', 'الكود', 30), title: f.str('title', 'الاسم', 150) })) }
 export async function lessonAction(_: ActionState, form: FormData): A { return staff(form, (f) => C.saveLesson({ id: f.optId('id') ?? undefined, chapter_id: f.id('chapter'), code: f.str('code', 'الكود', 40), title: f.str('title', 'الاسم', 150) })) }

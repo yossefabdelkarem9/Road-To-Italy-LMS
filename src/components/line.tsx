@@ -1,38 +1,21 @@
-/** خط الرحلة: كل خطوة محطة. خلصت = مليانة، دورك = حمرا، مقفولة = فاضية */
-export function Line({ children }: { children: React.ReactNode }) {
-  return <ol className="grid">{children}</ol>
-}
+import { Check, Lock } from 'lucide-react'
+import { Icon, type IconName } from './icon'
 
-export function Station({ state, title, children, last }: { state: 'done' | 'current' | 'locked'; title: string; children?: React.ReactNode; last?: boolean }) {
-  const dot = { done: 'border-pine bg-pine', current: 'border-rosso bg-white ring-4 ring-blush', locked: 'border-[#a9bab0] bg-white' }[state]
+type State = 'done' | 'current' | 'locked'
+/** خطوات الدرس. اللي عليك دلوقتي بارزة، واللي خلصت أو مقفولة هادية */
+export const Line = ({ children }: { children: React.ReactNode }) => <ol className="grid gap-3">{children}</ol>
+
+export function Station({ state, title, icon, children }: { state: State; title: string; icon: IconName; children?: React.ReactNode }) {
   return (
-    <li className="grid grid-cols-[1.75rem_1fr] gap-x-3" aria-current={state === 'current' ? 'step' : undefined}>
-      <div className="relative flex justify-center">
-        {!last && <span className={`absolute top-3 h-full w-1 ${state === 'done' ? 'bg-pine' : 'bg-line'}`} />}
-        <span className={`relative mt-1 grid size-5 place-items-center rounded-full border-[3px] ${dot}`}>
-          {state === 'done' && <svg viewBox="0 0 12 12" className="size-3" aria-hidden><path d="M2.5 6.5 5 9l4.5-6" fill="none" stroke="#fff" strokeWidth="2" /></svg>}
-          {state === 'current' && <span className="size-2 rounded-full bg-rosso" />}
-        </span>
-      </div>
-      <div className={`grid min-w-0 gap-2 ${last ? '' : 'pb-7'}`}>
-        <h3 className={state === 'locked' ? 'text-soft' : ''}>{title}<span className="sr-only">{{ done: ' (خلصت)', current: ' (دورك)', locked: ' (مقفولة)' }[state]}</span></h3>
-        {children}
-      </div>
+    <li aria-current={state === 'current' ? 'step' : undefined} className={`flex gap-4 rounded-lg border p-4 sm:p-5 ${state === 'current' ? 'border-2 border-azure bg-white' : state === 'done' ? 'border-line bg-white' : 'border-line'}`}>
+      <span className={`grid size-11 shrink-0 place-items-center rounded-full ${state === 'current' ? 'bg-azure text-white' : state === 'done' ? 'bg-sky text-azure' : 'bg-line/60 text-soft'}`}>{state === 'done' ? <Check aria-hidden className="size-5" strokeWidth={2.5} /> : state === 'locked' ? <Lock aria-hidden className="size-4.5" /> : <Icon name={icon} />}</span>
+      <div className="grid min-w-0 flex-1 content-center gap-3"><h2 className={`!text-lg ${state === 'locked' ? 'text-soft' : ''}`}>{title}<span className="sr-only">{{ done: ' (خلصت)', current: ' (دورك)', locked: ' (مقفولة)' }[state]}</span></h2>{children}</div>
     </li>
   )
 }
 
-/** نفس الفكرة بشكل مختصر في القوايم */
-export function MiniLine({ states }: { states: ('done' | 'current' | 'locked')[] }) {
+/** نفس الخطوات بشكل مختصر في القوايم */
+export function StepDots({ states }: { states: State[] }) {
   const done = states.filter((s) => s === 'done').length
-  return (
-    <span className="flex items-center" role="img" aria-label={`خلصت ${done} من ${states.length} خطوات`}>
-      {states.map((s, i) => (
-        <span key={i} className="flex items-center">
-          {i > 0 && <span className={`h-0.5 w-3 ${states[i - 1] === 'done' ? 'bg-pine' : 'bg-line'}`} />}
-          <span className={`size-3 rounded-full border-2 ${s === 'done' ? 'border-pine bg-pine' : s === 'current' ? 'border-rosso bg-rosso' : 'border-[#a9bab0] bg-white'}`} />
-        </span>
-      ))}
-    </span>
-  )
+  return <span className="flex gap-1" role="img" aria-label={`خلصت ${done} من ${states.length} خطوات`}>{states.map((s, i) => <span key={i} className={`h-1.5 w-5 rounded-full ${s === 'done' ? 'bg-azure' : s === 'current' ? 'bg-azure/35' : 'bg-line'}`} />)}</span>
 }

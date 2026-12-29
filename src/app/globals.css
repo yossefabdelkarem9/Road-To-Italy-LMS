@@ -4,22 +4,25 @@
   --font-display: 'Alexandria Variable', 'IBM Plex Sans Arabic', sans-serif;
   --font-body: 'IBM Plex Sans Arabic', 'IBM Plex Sans', sans-serif;
   --font-question: 'IBM Plex Sans', 'IBM Plex Sans Arabic', sans-serif;
-  --color-ink: #14231c;
-  --color-soft: #52645b;
-  --color-pine: #0f5a3c;
-  --color-pine-deep: #0a3828;
-  --color-leaf: #e3efe8;
-  --color-mist: #f2f6f4;
-  --color-line: #d5dfd9;
-  --color-rosso: #bf2f1f;
-  --color-blush: #fbe9e6;
+  --color-ink: #16233b;
+  --color-soft: #55637a;
+  /* الأزرق للبراند والتنقل. الأخضر للصح بس، والأحمر للغلط واللايف بس */
+  --color-azure: #1257b8;
+  --color-navy: #0b2c61;
+  --color-sky: #e8f0fb;
+  --color-paper: #f4f6f9;
+  --color-line: #dae1eb;
+  --color-ok: #14704a;
+  --color-ok-soft: #e1f3ea;
+  --color-rosso: #c02c22;
+  --color-blush: #fcebe9;
   --color-ochre: #855900;
-  --color-sand: #fbf1d9;
+  --color-sand: #fdf3da;
 }
 
 @layer base {
-  html { color-scheme: light; scroll-padding-top: 5rem; }
-  body { @apply bg-mist text-ink font-body text-base leading-relaxed; }
+  html { color-scheme: light; scroll-padding-top: 6rem; scroll-behavior: smooth; }
+  body { @apply bg-paper text-ink font-body text-base leading-relaxed; }
   h1, h2, h3 { @apply font-display text-balance; }
   h1 { @apply text-2xl font-semibold leading-snug sm:text-3xl; }
   h2 { @apply text-lg font-semibold; }
@@ -27,30 +30,44 @@
   a { @apply underline-offset-4; }
   button, summary, label:has(input) { cursor: pointer; }
   button:disabled { cursor: default; }
-  :focus-visible { outline: 3px solid var(--color-pine); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--color-azure); outline-offset: 2px; }
   input, select, textarea, button { font: inherit; }
 }
 
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-pine px-4 py-2 font-medium text-white no-underline transition-colors hover:bg-pine-deep disabled:opacity-55; }
-  .btn-line { @apply border-line bg-white text-pine hover:bg-leaf; }
-  .btn-red { @apply bg-rosso hover:bg-[#9c2417]; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-transparent bg-azure px-5 py-2 font-medium text-white no-underline transition-colors hover:bg-navy disabled:opacity-55; }
+  .btn-line { @apply border-[#a9b7cb] bg-white text-azure hover:border-azure hover:bg-sky; }
+  .btn-red { @apply bg-rosso hover:bg-[#971f17]; }
+  .btn-white { @apply bg-white text-navy hover:bg-sky; }
   .btn-sm { @apply min-h-9 px-3 py-1 text-sm; }
-  .card { @apply rounded-xl border border-line bg-white p-4 sm:p-5; }
-  .field { @apply grid min-w-0 content-start gap-1 text-sm font-medium; }
-  .input { @apply min-h-11 w-full min-w-0 rounded-lg border border-[#a9bab0] bg-white px-3 py-2 text-base font-normal text-ink; }
-  .link { @apply font-medium text-pine underline; }
-  .tag { @apply inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium; }
+  .btn-lg { @apply min-h-13 px-7 text-lg; }
+  .card { @apply rounded-lg border border-line bg-white p-4 sm:p-6; }
+  .field { @apply grid min-w-0 content-start gap-1.5 text-sm font-medium; }
+  .input { @apply min-h-11 w-full min-w-0 rounded-md border border-[#a9b7cb] bg-white px-3 py-2 text-base font-normal text-ink; }
+  .link { @apply font-medium text-azure underline; }
+  .tag { @apply inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium; }
+  .icon-btn { @apply relative grid size-10 place-items-center rounded-md text-soft no-underline hover:bg-sky hover:text-azure; }
   .tbl { @apply w-full border-collapse text-sm; }
-  .tbl th { @apply whitespace-nowrap border-b border-line px-3 py-2 text-start font-medium text-soft; }
-  .tbl td { @apply border-b border-line px-3 py-2.5 align-top; }
+  .tbl th { @apply whitespace-nowrap border-b border-line bg-paper px-3 py-2.5 text-start font-medium text-soft; }
+  .tbl td { @apply border-b border-line px-3 py-3 align-top; }
+  .tbl tbody tr:hover td { @apply bg-paper; }
   .tbl tr:last-child td { border-bottom: 0; }
   .num { font-variant-numeric: tabular-nums; }
+  .wrap { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
   .question { @apply font-question text-start; direction: ltr; overflow-wrap: anywhere; }
   .question .katex-display { overflow-x: auto; }
   .question .katex { font-size: 1.1em; }
+  /* كروت الكورسات: لو آخر صف ناقص كارت، أول كارتين بياخدوا الصف الأول */
+  .courses { @apply grid gap-5 sm:grid-cols-2 lg:grid-cols-6 [&>*]:lg:col-span-2; }
+  .courses:has(> :nth-child(3n + 2):last-child) > :nth-child(-n + 2) { @apply lg:col-span-3; }
+  /* سهم الفتح في القوايم المطوية */
+  .acc > summary { @apply flex list-none items-center gap-3; }
+  .acc > summary::-webkit-details-marker { display: none; }
+  .acc > summary .chev { @apply ms-auto shrink-0 transition-transform; }
+  .acc[open] > summary .chev { transform: rotate(180deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }

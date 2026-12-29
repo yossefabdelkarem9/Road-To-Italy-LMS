@@ -12,7 +12,7 @@ export default async function Account() {
   const { user, enrollment: e, cohort } = await studentContext()
   const [inst, teachers, options, devices, window] = await Promise.all([installmentsOf(e.id), primaryTeachers(e.id), subjectOptions(cohort.id), listDevices(user.id), canChangeTeacher(e.id)])
   return (
-    <Page title="حسابي" sub={<>{user.full_name} · <bdi dir="ltr" className="num">{user.phone}</bdi></>}>
+    <Page title="حسابي" sub={<>{user.full_name}، <bdi dir="ltr" className="num">{user.phone}</bdi></>}>
       <Section title="الدفعات" note={`اشتراكك شغال لحد يوم امتحان IMAT، ${date(cohort.ends_on)}`}>
         {inst.length === 0 ? <Empty>هتظهر بعد تفعيل حسابك.</Empty> : <ul className="divide-y divide-line">{inst.map((i) => <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><span><b className="font-medium">الدفعة {i.number === 1 ? 'الأولى' : 'التانية'}</b> <span className="num">{egp(i.amount_piastres)}</span><br /><span className="text-sm text-soft">ميعادها {date(i.due_on)}</span></span>{i.paid >= i.amount_piastres ? <Tag tone="green">اتدفعت</Tag> : <Tag tone={i.late ? 'red' : 'amber'}>باقي {egp(i.amount_piastres - i.paid)}</Tag>}</li>)}</ul>}
         <p className="text-sm text-soft">الدفع بتحويل بنكي أو إنستاباي، وابعت الإيصال للفريق.</p>

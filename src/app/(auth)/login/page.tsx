@@ -16,7 +16,7 @@ export default async function Login({ searchParams }: PageProps<'/login'>) {
   const inApp = isInAppBrowser((await headers()).get('user-agent') ?? '')
   return (
     <Page title="الدخول">
-      {(await searchParams).done && <p className="rounded-lg bg-leaf px-3 py-2 text-pine">كلمة السر اتحفظت. ادخل بيها دلوقتي.</p>}
+      {(await searchParams).done && <p className="rounded-lg bg-sky px-3 py-2 text-azure">كلمة السر اتحفظت. ادخل بيها دلوقتي.</p>}
       {inApp && <p className="rounded-lg bg-sand px-3 py-2 text-ochre">إنت فاتح من جوه تطبيق تاني. افتح اللينك في Chrome أو Safari الأول، عشان المتصفح ده مايتحسبش جهاز من الجهازين بتوعك.</p>}
       <ActionForm action={loginAction} submit="دخول">
         <Input label="رقم الموبايل" name="phone" type="tel" dir="ltr" autoComplete="username" required />

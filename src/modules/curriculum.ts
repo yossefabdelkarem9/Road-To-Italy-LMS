@@ -2,7 +2,7 @@ import { sql, tx } from '@/lib/db'
 import { invalid, notFound } from '@/lib/errors'
 import { audit } from './audit'
 
-export type Subject = { id: number; code: string; name_ar: string; section: string | null; sort: number }
+export type Subject = { id: number; code: string; name_ar: string; section: string | null; sort: number; summary: string | null; outcomes: string | null }
 export const listSubjects = () => sql<Subject[]>`SELECT * FROM subjects ORDER BY sort, id`
 
 export type Tree = { id: number; code: string; title: string; sort: number; lessons: { id: number; code: string; title: string; sort: number; files: number }[] }[]
@@ -24,11 +24,11 @@ async function unique<T>(p: Promise<T>): Promise<T> {
   return p.catch((e) => { throw e?.code === '23505' ? invalid('الكود ده مستخدم قبل كده.') : e })
 }
 
-export const saveSubject = (i: { id?: number; code: string; name: string; section: string | null }, by: number) => tx(async (t) => {
+export const saveSubject = (i: { id?: number; code: string; name: string; section: string | null; summary?: string | null; outcomes?: string | null }, by: number) => tx(async (t) => {
   const code = cleanCode(i.code)
   const [r] = await unique(i.id
-    ? t`UPDATE subjects SET code = ${code}, name_ar = ${i.name}, section = ${i.section}::exam_section WHERE id = ${i.id} RETURNING id`
-    : t`INSERT INTO subjects (code, name_ar, section, sort) VALUES (${code}, ${i.name}, ${i.section}::exam_section, (SELECT coalesce(max(sort), 0) + 1 FROM subjects)) RETURNING id`)
+    ? t`UPDATE subjects SET code = ${code}, name_ar = ${i.name}, section = ${i.section}::exam_section, summary = ${i.summary ?? null}, outcomes = ${i.outcomes ?? null} WHERE id = ${i.id} RETURNING id`
+    : t`INSERT INTO subjects (code, name_ar, section, summary, outcomes, sort) VALUES (${code}, ${i.name}, ${i.section}::exam_section, ${i.summary ?? null}, ${i.outcomes ?? null}, (SELECT coalesce(max(sort), 0) + 1 FROM subjects)) RETURNING id`)
   if (!r) throw notFound()
   await audit(t, by, 'subject.save', 'subjects', r.id)
 })

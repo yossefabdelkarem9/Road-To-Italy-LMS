@@ -12,7 +12,7 @@ const TEXT = {
 }
 export default async function Waiting() {
   const { enrollment } = await studentContext()
-  if (enrollment.access === 'open') redirect('/')
+  if (enrollment.access === 'open') redirect('/learn')
   const [title, body] = TEXT[enrollment.access]
   return <Page title={title}><p className="max-w-prose">{body}</p><p className="flex gap-4"><Link className="link" href="/account">حسابي والدفعات</Link>{enrollment.access === 'ended' && <Link className="link" href="/progress">درجاتي</Link>}</p></Page>
 }

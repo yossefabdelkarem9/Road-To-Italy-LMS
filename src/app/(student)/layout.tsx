@@ -1,23 +1,24 @@
+import Link from 'next/link'
 import { StudentNav } from '@/components/nav'
 import { Bell, Logout } from '@/components/shell'
-import { Brand } from '@/components/ui'
+import { Avatar, Brand } from '@/components/ui'
 import { studentContext } from '@/lib/student'
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const { user } = await studentContext()
   return (
-    <div className="min-h-dvh pb-24 md:pb-10">
-      <header className="bg-pine-deep text-white">
-        <div className="mx-auto flex max-w-4xl items-center gap-4 px-4 py-2.5">
-          <Brand href="/" light />
+    <div className="min-h-dvh pb-24 md:pb-12">
+      <header className="top-0 z-20 border-b border-line bg-white md:sticky">
+        <div className="wrap flex h-16 items-center gap-8">
+          <Brand href="/learn" />
           <StudentNav items={[
-            { href: '/', label: 'النهارده' }, { href: '/subjects', label: 'المواد', match: ['/lessons', '/sessions'] },
-            { href: '/exams', label: 'الامتحانات' }, { href: '/progress', label: 'مستواي' }, { href: '/account', label: 'حسابي' },
+            { href: '/learn', label: 'الرئيسية', icon: 'home' }, { href: '/subjects', label: 'كورساتي', icon: 'book', match: ['/lessons', '/sessions'] },
+            { href: '/exams', label: 'الامتحانات', icon: 'exam' }, { href: '/practice', label: 'تدريب', icon: 'target' }, { href: '/progress', label: 'مستواي', icon: 'chart' },
           ]} />
-          <div className="ms-auto flex items-center text-sm"><Bell user={user} /><Logout /></div>
+          <div className="ms-auto flex items-center gap-1"><Bell user={user} /><Link href="/account" aria-label="حسابي" title="حسابي" className="rounded-full p-0.5"><Avatar name={user.full_name} /></Link><Logout /></div>
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-6 md:py-8">{children}</main>
+      <main className="wrap py-6 md:py-10">{children}</main>
     </div>
   )
 }

@@ -10,12 +10,12 @@ export function QuestionItem({ q, viewer }: { q: Question; viewer: User }) {
   const staff = viewer.role === 'staff'
   const canReply = staff || (viewer.role === 'teacher' && q.assigned_teacher_id === viewer.id)
   return (
-    <li id={`q${q.id}`} className="card grid gap-3 target:border-pine">
+    <li id={`q${q.id}`} className="card grid gap-3 target:border-azure">
       <div className="flex flex-wrap items-center gap-2 text-sm text-soft"><b className="font-medium text-ink">{q.student}</b><time>{dateTime(q.asked_at)}</time>
         {q.hidden && <Tag>مخفي</Tag>}{!q.first_reply_at && (viewer.role === 'student' ? q.replies.length === 0 && <Tag tone="amber">مستني رد {q.teacher}</Tag> : <Tag tone={q.is_late ? 'red' : 'amber'}>{q.is_late ? `متأخر من ${dateTime(q.due_at)}` : `الرد قبل ${dateTime(q.due_at)}`}</Tag>)}</div>
       {q.body && <p className="whitespace-pre-wrap" dir="auto">{q.body}</p>}{q.image_key && <Img k={q.image_key} />}
-      {q.replies.map((r) => <div key={r.id} className="grid gap-1.5 border-s-4 border-pine ps-3">
-        <p className="flex flex-wrap items-center gap-2 text-sm text-soft"><b className="font-medium text-pine">{r.role === 'teacher' ? r.author : 'الفريق'}</b><time>{dateTime(new Date(r.replied_at))}</time>{r.hidden && <Tag>مخفي</Tag>}</p>
+      {q.replies.map((r) => <div key={r.id} className="grid gap-1.5 border-s-4 border-azure ps-3">
+        <p className="flex flex-wrap items-center gap-2 text-sm text-soft"><b className="font-medium text-azure">{r.role === 'teacher' ? r.author : 'الفريق'}</b><time>{dateTime(new Date(r.replied_at))}</time>{r.hidden && <Tag>مخفي</Tag>}</p>
         {r.body && <p className="whitespace-pre-wrap" dir="auto">{r.body}</p>}{r.image_key && <Img k={r.image_key} />}
         {staff && !r.hidden && <Fold title="اخفي الرد"><ActionForm action={hideAction} submit="اخفي" button="btn btn-red btn-sm" hidden={{ reply: r.id }}><Input label="السبب" name="reason" required /></ActionForm></Fold>}
       </div>)}
@@ -28,7 +28,7 @@ export function QuestionItem({ q, viewer }: { q: Question; viewer: User }) {
 
 export function QA({ sessionId, questions, viewer }: { sessionId: number; questions: Question[]; viewer: User }) {
   return (
-    <section className="grid gap-4"><h2>أسئلة الطلبة</h2>
+    <section className="grid gap-4"><h2 className="!text-xl">أسئلة الطلبة</h2>
       {viewer.role === 'student' && <div className="card"><ActionForm action={askAction} submit="ابعت السؤال" hidden={{ session: sessionId }} reset>
         <Area label="سؤالك" name="body" rows={3} dir="auto" hint="بيروح لمدرسك الأساسي، والرد بيظهر لكل الطلبة من غير اسمك" /><Input label="صورة (اختياري)" name="image" type="file" accept="image/png,image/jpeg,image/webp" /></ActionForm></div>}
       {questions.length === 0 ? <Empty>مفيش أسئلة على الحصة دي لسه.</Empty> : <ul className="grid gap-3">{questions.map((q) => <QuestionItem key={q.id} q={q} viewer={viewer} />)}</ul>}

@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { subjectAction, subjectTeacherAction } from '@/app/actions/staff'
 import { ActionForm } from '@/components/action-form'
-import { Fold, Input, Page, Section, Select } from '@/components/ui'
+import { Area, Fold, Input, Page, Section, Select } from '@/components/ui'
+import { courseInfo } from '@/lib/courses'
 import { cohortContext } from '@/lib/staff'
 import { listSubjects } from '@/modules/curriculum'
 import { subjectOptions } from '@/modules/enrollment'
@@ -9,7 +10,7 @@ import { listMembers } from '@/modules/students'
 
 export const metadata = { title: 'المنهج' }
 const SECTION = { reading: 'قراءة ومعلومات', logic: 'منطق', biology: 'أحياء', chemistry: 'كيميا', physics_math: 'فيزيا ورياضة' }
-const Fields = ({ s }: { s?: { code: string; name_ar: string; section: string | null } }) => <><Input label="الاسم" name="name" defaultValue={s?.name_ar} required /><Input label="الكود" name="code" dir="ltr" defaultValue={s?.code} hint="زي BIO، وبيتكتب في الإكسل" required /><Select label="القسم في الشامل" name="section" defaultValue={s?.section ?? ''}><option value="">مش داخلة في الشامل</option>{Object.entries(SECTION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></>
+const Fields = ({ s }: { s?: { code: string; name_ar: string; section: string | null; summary: string | null; outcomes: string | null } }) => <><Input label="الاسم" name="name" defaultValue={s?.name_ar} required /><Input label="الكود" name="code" dir="ltr" defaultValue={s?.code} hint="زي BIO، وبيتكتب في الإكسل" required /><Select label="القسم في الشامل" name="section" defaultValue={s?.section ?? ''}><option value="">مش داخلة في الشامل</option>{Object.entries(SECTION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select><Area label="وصف الكورس (اختياري)" hint="بيظهر للطلبة قبل التسجيل. فاضي = الوصف الجاهز" name="summary" rows={3} maxLength={400} defaultValue={s?.summary ?? ''} placeholder={courseInfo({ section: s?.section ?? null }).summary} /><Area label="هتتعلم إيه (اختياري)" hint="كل نقطة في سطر" name="outcomes" rows={4} maxLength={1500} defaultValue={s?.outcomes ?? ''} placeholder={courseInfo({ section: s?.section ?? null }).outcomes.join('\n')} /></>
 export default async function Curriculum() {
   const { cohort } = await cohortContext('staff')
   const [subjects, options, members] = await Promise.all([listSubjects(), subjectOptions(cohort.id), listMembers(cohort.id)])

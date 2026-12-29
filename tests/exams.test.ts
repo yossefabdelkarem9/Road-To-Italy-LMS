@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { sql } from '@/lib/db'
 import * as A from '@/modules/exams/attempts'
 import { ensureDailyReview, FULL_SECTIONS, generateFull, publishFull, scheduleExam } from '@/modules/exams/catalog'
+import { practiceCounts, practiceSet } from '@/modules/exams/practice'
 import { examId, questions, solve, student, study, taught, world, type World } from './factory'
 
 let w: World
@@ -130,6 +131,32 @@ test('7ج: كله صح أو اتنازل = مفيش محاولة تانية', as
   await A.declineRetry(s2.id, a.id)
   await expect(A.startAttempt(s2.id, e)).rejects.toMatchObject({ code: 'locked' })
   expect((await A.attemptResult(s2.id, a.id))!.items[0].explanation).toContain('SECRET')
+})
+
+test('التدريب: الأسئلة بتدخل بعد ما إجاباتها تتكشف بس، ولصاحبها بس', async () => {
+  await taught(w)
+  const e = await examId(w, 'simple')
+  const all = () => practiceSet(s.id, w.cohort.id, { wrong: false })
+  const a = await solve(s.id, e, 4, 3)
+  expect(await all()).toEqual([])
+  // المحاولة التانية شغالة: لسه مستخبي
+  const busy = await student(w)
+  await solve(busy.id, e, 4, 3)
+  await A.startAttempt(busy.id, e)
+  expect(await practiceSet(busy.id, w.cohort.id, { wrong: false })).toEqual([])
+  await A.declineRetry(s.id, a.id)
+  expect((await all()).length).toBe(10)
+  const wrong = await practiceSet(s.id, w.cohort.id, { wrong: true, code: w.subject.code })
+  const missed = await sql`SELECT question_id FROM attempt_items WHERE attempt_id = ${a.id} AND NOT is_correct`
+  expect(wrong.map((q) => q.id).sort()).toEqual(missed.map((r) => r.question_id).sort())
+  expect(wrong.every((q) => q.options.filter((o) => o.right).length === 1)).toBe(true)
+  expect((await practiceCounts(s.id, w.cohort.id)).find((c) => c.subject_id === w.subject.id)).toMatchObject({ total: 10, wrong: 6 })
+  expect(await practiceSet((await student(w)).id, w.cohort.id, { wrong: false })).toEqual([])
+  // الشامل: مستخبي لحد ما كل الطلبة يخلصوا، حتى لو ليه محاولة واحدة
+  await sql`UPDATE exams SET kind = 'full', max_attempts = 1, lesson_id = NULL, subject_id = NULL, chapter_id = NULL, opens_at = now() - interval '2 hours', closes_at = now() - interval '1 second' WHERE id = ${e}`
+  expect(await all()).toEqual([])
+  await sql`UPDATE exams SET closes_at = now() - duration_seconds * interval '1 second' - interval '1 second' WHERE id = ${e}`
+  expect((await all()).length).toBe(10)
 })
 
 test('8: الشامل: التوزيع، ومفيش سؤال بيتكرر في شامل تاني أو في تدريب', async () => {

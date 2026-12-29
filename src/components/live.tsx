@@ -33,14 +33,14 @@ export function Player({ id }: { id: number }) {
     setBusy(false)
   }
   if (play?.provider === 'vdocipher')
-    return <iframe title="تسجيل الحصة" className="aspect-video w-full rounded-xl" allow="encrypted-media; fullscreen" allowFullScreen src={`https://player.vdocipher.com/v2/?otp=${encodeURIComponent(play.otp)}&playbackInfo=${encodeURIComponent(play.playbackInfo)}`} />
+    return <iframe title="تسجيل الحصة" className="aspect-video w-full rounded-lg" allow="encrypted-media; fullscreen" allowFullScreen src={`https://player.vdocipher.com/v2/?otp=${encodeURIComponent(play.otp)}&playbackInfo=${encodeURIComponent(play.playbackInfo)}`} />
   return (
-    <div className="relative grid aspect-video place-content-center justify-items-center gap-3 overflow-hidden rounded-xl bg-pine-deep p-4 text-center text-white">
+    <div className="relative grid aspect-video place-content-center justify-items-center gap-3 overflow-hidden rounded-lg bg-navy p-4 text-center text-white">
       {play ? <>
         <p className="font-display text-lg">مشغل تجريبي</p><p className="text-sm text-white/80">الفيديو الحقيقي بيظهر هنا بعد ربط VdoCipher</p>
         <span className="watermark absolute whitespace-nowrap text-sm text-white/60">{play.watermark}</span>
         <style>{`.watermark{animation:wm 24s linear infinite}@keyframes wm{0%{top:12%;left:6%}25%{top:70%;left:45%}50%{top:30%;left:55%}75%{top:80%;left:10%}100%{top:12%;left:6%}}`}</style>
-      </> : <><button className="btn bg-white text-pine-deep hover:bg-leaf" onClick={start} disabled={busy}>{busy ? 'ثواني...' : 'شغّل التسجيل'}</button><p className="text-sm text-white/80">اسمك ورقمك بيظهروا على الفيديو</p>{error && <p role="alert" className="rounded-lg bg-blush px-3 py-1 text-sm text-rosso">{error}</p>}</>}
+      </> : <><button className="btn btn-white btn-lg" onClick={start} disabled={busy}>{busy ? 'ثواني...' : 'شغّل التسجيل'}</button><p className="text-sm text-white/80">اسمك ورقمك بيظهروا على الفيديو</p>{error && <p role="alert" className="rounded-lg bg-blush px-3 py-1 text-sm text-rosso">{error}</p>}</>}
     </div>
   )
 }

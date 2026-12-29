@@ -33,14 +33,14 @@ export default async function Register() {
               <span className="font-medium">{s.name_ar}</span>
               {s.teachers.length === 1 ? <span className="text-soft">{s.teachers[0].full_name}</span> : (
                 <div className="grid gap-2 sm:grid-cols-2">{s.teachers.map((t) => (
-                  <label key={t.id} className="flex min-h-12 items-center gap-3 rounded-lg border border-line bg-white px-3 has-checked:border-pine has-checked:bg-leaf">
-                    <input type="radio" className="size-4 accent-pine" name={`teacher_${s.id}`} value={t.id} required />{t.full_name}
+                  <label key={t.id} className="flex min-h-12 items-center gap-3 rounded-lg border border-line bg-white px-3 has-checked:border-azure has-checked:bg-sky">
+                    <input type="radio" className="size-4 accent-azure" name={`teacher_${s.id}`} value={t.id} required />{t.full_name}
                   </label>))}</div>
               )}
             </div>
           ))}
         </fieldset>
-        <label className="flex items-start gap-3"><input type="checkbox" name="consent" className="mt-1.5 size-4 accent-pine" required />
+        <label className="flex items-start gap-3"><input type="checkbox" name="consent" className="mt-1.5 size-4 accent-azure" required />
           <span>موافق، وولي أمري موافق، إن الكورس يحفظ بياناتي ودرجاتي ويبعت تقرير أسبوعي لولي الأمر على الواتساب.</span></label>
       </ActionForm>
       <p>عندك حساب؟ <Link className="link" href="/login">ادخل</Link></p>

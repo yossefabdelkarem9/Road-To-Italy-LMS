@@ -1,14 +1,14 @@
 import Link from 'next/link'
 import { count, percent, score } from '@/lib/format'
 
-const TONE = { green: 'bg-leaf text-pine', red: 'bg-blush text-rosso', amber: 'bg-sand text-ochre', gray: 'bg-mist text-soft', dark: 'bg-pine-deep text-white' }
+const TONE = { green: 'bg-ok-soft text-ok', blue: 'bg-sky text-azure', red: 'bg-blush text-rosso', amber: 'bg-sand text-ochre', gray: 'bg-paper text-soft', dark: 'bg-navy text-white' }
 export const Tag = ({ tone = 'gray', children }: { tone?: keyof typeof TONE; children: React.ReactNode }) => <span className={`tag ${TONE[tone]}`}>{children}</span>
 
 export function Page({ title, sub, actions, children }: { title: string; sub?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0"><h1>{title}</h1>{sub && <p className="mt-1 text-soft">{sub}</p>}</div>
+        <div className="min-w-0"><h1>{title}</h1>{sub && <p className="mt-1.5 max-w-prose text-soft">{sub}</p>}</div>
         {actions}
       </header>
       {children}
@@ -45,7 +45,7 @@ export function Score({ value, max }: { value: number; max: number }) {
 }
 
 export const Bar = ({ value, label, good = value >= 70 }: { value: number; label: string; good?: boolean }) => (
-  <div role="img" aria-label={`${label}: ${value}%`} className="h-2.5 overflow-hidden rounded-full bg-line"><div className={`h-full rounded-full ${good ? 'bg-pine' : 'bg-rosso'}`} style={{ width: `${value}%` }} /></div>
+  <div role="img" aria-label={`${label}: ${value}%`} className="h-2.5 overflow-hidden rounded-full bg-line"><div className={`h-full rounded-full ${good ? 'bg-ok' : 'bg-rosso'}`} style={{ width: `${value}%` }} /></div>
 )
 
 export const Html = ({ html, className = '' }: { html: string; className?: string }) => <div className={`question ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
@@ -58,9 +58,13 @@ export function daysLeft(endsOn: string, today: string) {
 
 export function Brand({ href, light }: { href: string; light?: boolean }) {
   return (
-    <Link href={href} className={`flex items-center gap-2 font-display font-semibold no-underline ${light ? 'text-white' : 'text-pine-deep'}`}>
-      <svg width="16" height="30" viewBox="0 0 16 30" aria-hidden><path d="M8 5v18" stroke="currentColor" strokeWidth="2.5" /><circle cx="8" cy="5" r="3.5" fill="currentColor" /><circle cx="8" cy="24" r="5" fill="#bf2f1f" stroke="currentColor" strokeWidth="2" /></svg>
+    <Link href={href} className={`flex items-center gap-2.5 font-display text-lg font-semibold no-underline ${light ? 'text-white' : 'text-navy'}`}>
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden><rect width="30" height="30" rx="6" className={light ? 'fill-white' : 'fill-azure'} /><path d="M8 23C8 14 22 17 22 8" fill="none" className={light ? 'stroke-azure' : 'stroke-white'} strokeWidth="3" strokeLinecap="round" /><circle cx="8" cy="23" r="3" className={light ? 'fill-azure' : 'fill-white'} /><circle cx="22" cy="7.500" r="3.500" className={light ? 'fill-azure' : 'fill-white'} /></svg>
       <span className="whitespace-nowrap">الطريق لإيطاليا</span>
     </Link>
   )
 }
+
+/** أول حرف من الاسم، من غير اللقب */
+export const Avatar = ({ name, className = 'size-9' }: { name: string; className?: string }) => <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bg-sky font-display text-sm font-semibold text-azure ${className}`}>{name.replace(/^(د|أ|م)\.\s*/, '')[0]}</span>
+export const Meter = ({ value, label, light }: { value: number; label: string; light?: boolean }) => <span role="img" aria-label={`${label}: ${Math.round(value)}%`} className={`block h-1.5 overflow-hidden rounded-full ${light ? 'bg-white/25' : 'bg-line'}`}><span className={`block h-full rounded-full ${light ? 'bg-white' : 'bg-azure'}`} style={{ width: `${value}%` }} /></span>

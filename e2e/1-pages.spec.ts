@@ -10,7 +10,7 @@ const PAGES = async (): Promise<Record<string, [string, string][]>> => {
   const ahmed = await id(`SELECT id FROM users WHERE full_name = 'أحمد محمد'`)
   const result = await id(`SELECT id FROM attempts WHERE student_id = ${ahmed} AND number = 2 LIMIT 1`)
   return {
-    ahmed: [['home', '/'], ['subjects', '/subjects'], ['subject', '/subjects/BIO'], ['lesson', `/lessons/${lesson}`], ['session-recorded', `/sessions/${rec}`], ['session-live', `/sessions/${live}`], ['session-soon', `/sessions/${soon}`],
+    ahmed: [['home', '/learn'], ['practice', '/practice'], ['subjects', '/subjects'], ['subject', '/subjects/BIO'], ['lesson', `/lessons/${lesson}`], ['session-recorded', `/sessions/${rec}`], ['session-live', `/sessions/${live}`], ['session-soon', `/sessions/${soon}`],
       ['exams', '/exams'], ['progress', '/progress'], ['account', '/account'], ['result', `/attempts/${result}/result`], ['notifications', '/notifications']],
     mona: [['home', '/teacher'], ['sessions', '/teacher/sessions'], ['session', `/teacher/sessions/${rec}`], ['students', '/teacher/students'], ['student', `/teacher/students/${ahmed}`], ['hard', '/teacher/hard-questions'], ['times', '/teacher/response-times'],
       ['question', `/teacher/questions/${await id('SELECT id FROM qa_questions ORDER BY id LIMIT 1')}`], ['notifications', '/notifications']],
@@ -40,7 +40,7 @@ for (const who of ['ahmed', 'mona', 'owner'] as const)
     })
 
 test('من غير دخول: كل حاجة بترجع لصفحة الدخول', async ({ page }) => {
-  for (const p of ['/', '/subjects', '/teacher', '/staff', '/staff/students', '/notifications', '/attempts/1']) {
+  for (const p of ['/learn', '/practice', '/subjects', '/teacher', '/staff', '/staff/students', '/notifications', '/attempts/1']) {
     await page.goto(p)
     await expect(page).toHaveURL(/\/login$/)
   }
@@ -52,10 +52,39 @@ test('من غير دخول: كل حاجة بترجع لصفحة الدخول', a
   await page.goto('/login'); await shot(page, 'login-desktop')
 })
 
+test('الزائر: الرئيسية بالكورسات، وصفحة كل كورس، وسؤال تفاعلي', async ({ page }) => {
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  for (const [size, viewport] of [['mobile', PHONE], ['desktop', DESKTOP]] as const) {
+    await page.setViewportSize(viewport)
+    await page.goto('/'); await noOverflow(page); await shot(page, `landing-${size}`)
+    await page.goto('/courses/BIO'); await noOverflow(page); await shot(page, `course-${size}`)
+  }
+  await page.goto('/')
+  const quiz = page.getByRole('region', { name: 'جرب أسئلة IMAT' })
+  for (const [pick, next] of [[1, 'السؤال اللي بعده'], [0, 'السؤال اللي بعده'], [2, 'شوف نتيجتك']] as const) {
+    await quiz.getByRole('group').getByRole('button').nth(pick).click()
+    await quiz.getByRole('button', { name: next }).click()
+  }
+  // 2×1.5 − 0.4
+  await expect(quiz.getByText('2.6', { exact: true })).toBeVisible()
+  const subjects = await db`SELECT code, name_ar FROM subjects`
+  await expect(page.locator('#courses li')).toHaveCount(subjects.length)
+  await page.locator('#courses').getByRole('link', { name: /أحياء/ }).click()
+  await expect(page).toHaveURL(/courses\/BIO$/)
+  await expect(page.getByText('الانقسام المتساوي')).toBeVisible()
+  // محتوى الكورس عناوين بس: مفيش لينك لدرس أو ملف أو حصة
+  expect(await page.content()).not.toMatch(/\/lessons\/|\/api\/files|youtu/)
+  await page.getByRole('main').getByRole('link', { name: 'سجل في الكورس' }).click()
+  await expect(page).toHaveURL(/register$/)
+  expect((await page.goto('/courses/NOPE'))!.status()).toBe(404)
+  expect(problems).toEqual([])
+})
+
 test('كل دور ممنوع من صفحات غيره', async ({ browser }) => {
   const student = await as(browser, WHO.ahmed)
   const teacher = await as(browser, WHO.mona)
-  for (const p of ['/staff', '/staff/students', '/staff/settings', '/teacher']) { await student.goto(p); await expect(student).toHaveURL(/:\d+\/$/) }
+  for (const p of ['/staff', '/staff/students', '/staff/settings', '/teacher']) { await student.goto(p); await expect(student).toHaveURL(/\/learn$/) }
   for (const p of ['/staff', '/staff/team', '/']) { await teacher.goto(p); await expect(teacher).toHaveURL(/\/teacher$/) }
   // إجابات طالب تاني، ونتيجته، وملفات الفريق
   const [other] = await db`SELECT a.id FROM attempts a JOIN users u ON u.id = a.student_id WHERE u.full_name = 'مريم خالد' LIMIT 1`

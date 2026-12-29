@@ -61,6 +61,18 @@ npm run db:owner -- "الاسم" 01012345678
 
 <div dir="rtl">
 
+### تحديث نسخة عندك
+
+</div>
+
+```bash
+git pull
+npm install
+npm run db:migrate
+```
+
+<div dir="rtl">
+
 ### الاختبارات
 
 | الأمر | بيجرب إيه |

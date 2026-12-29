@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { userBySession, type Role, type User } from '@/modules/auth'
 
-export const HOME: Record<Role, string> = { student: '/', teacher: '/teacher', staff: '/staff' }
+export const HOME: Record<Role, string> = { student: '/learn', teacher: '/teacher', staff: '/staff' }
 const secure = () => (process.env.APP_URL ?? '').startsWith('https://')
 const base = () => ({ httpOnly: true, sameSite: 'lax' as const, secure: secure(), path: '/' })
 

@@ -14,7 +14,7 @@ export default async function SessionPage({ params }: PageProps<'/staff/sessions
   const attendance = await attendanceFor(s.id)
   const present = attendance.filter((a) => a.present).length
   return (
-    <Page title={s.lesson} sub={`${s.subject} · ${s.teacher}`} actions={<SessionTag s={s} />}>
+    <Page title={s.lesson} sub={`${s.subject}، ${s.teacher}`} actions={<SessionTag s={s} />}>
       {s.status === 'scheduled' && <Section title="البث" note="ابدأ البث على يوتيوب الأول، وبعدها دوس «ابدأ» عشان يظهر للطلبة."><ActionForm action={A.startSessionAction} submit="ابدأ الحصة" button="btn btn-red" hidden={{ id: s.id }} /><Fold title="عدّل الميعاد أو اللينك" open><SessionForm cohortId={s.cohort_id} s={s} /></Fold><Fold title="إلغاء الحصة"><ActionForm action={A.cancelSessionAction} submit="الغي الحصة" button="btn btn-red btn-sm" hidden={{ id: s.id }} confirm="الحصة هتختفي من عند الطلبة. متأكد؟" /></Fold></Section>}
       {s.status === 'live' && <Section title="الحصة شغالة" note="أول ما تدوس «انتهت»، البث بيختفي والامتحان البسيط بيفتح لكل الطلبة."><ActionForm action={A.endSessionAction} submit="الحصة انتهت" button="btn btn-red" hidden={{ id: s.id }} confirm="الامتحان البسيط هيفتح للطلبة فورًا. الحصة خلصت؟" /></Section>}
       {s.status === 'ended' && <Section title="التسجيل"><ol className="grid gap-5">

@@ -10,10 +10,10 @@ import type { Metadata, Viewport } from 'next'
 
 export const metadata: Metadata = {
   title: { default: 'الطريق لإيطاليا | كورس IMAT', template: '%s | كورس IMAT' },
-  description: 'منصة كورس IMAT',
+  description: 'كورس تحضير IMAT بالعربي لدراسة الطب في إيطاليا: حصص لايف وامتحانات بنظام IMAT ومتابعة',
   robots: { index: false },
 }
-export const viewport: Viewport = { themeColor: '#0a3828', width: 'device-width', initialScale: 1 }
+export const viewport: Viewport = { themeColor: '#0b2c61', width: 'device-width', initialScale: 1 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="ar" dir="rtl"><body>{children}</body></html>

@@ -1,11 +1,14 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { accept, as, db, noOverflow, PASSWORD, PHONE, section, shot, signIn, WHO } from './helpers'
 import { png } from './png'
 
 const attemptId = (page: Page) => Number(page.url().match(/attempts\/(\d+)/)![1])
 const rightIds = async (id: number) => (await db`SELECT o.id FROM attempt_items i JOIN question_options o ON o.question_id = i.question_id AND o.is_correct WHERE i.attempt_id = ${id} ORDER BY i.position`).map((r) => r.id as number)
 const order = async (id: number) => (await db`SELECT to_json(option_order) AS o FROM attempt_items WHERE attempt_id = ${id} ORDER BY position`).map((r) => r.o as number[])
-const options = (page: Page) => page.getByRole('group', { name: 'الاختيارات' }).getByRole('button')
+const options = (page: Page) => page.getByRole('group', { name: 'الاختيارات' }).locator('button:not([aria-label])')
+/** زرار البداية بيفتح التعليمات الأول، والعداد مش بيبدأ غير بعد التأكيد */
+const begin = async (scope: Page | Locator, name = 'ابدأ الامتحان') => { await scope.getByRole('button', { name }).click(); await scope.getByRole('button', { name: 'ابدأ دلوقتي' }).click() }
+const finishButton = (page: Page) => page.getByRole('button', { name: /^(كل الأسئلة|إنهاء وتسليم)$/ }).filter({ visible: true })
 
 /** بيحل من الشاشة: أول right سؤال صح، والباقي غلط */
 async function solve(page: Page, right: number, answered = Infinity) {
@@ -21,7 +24,7 @@ async function solve(page: Page, right: number, answered = Infinity) {
   return id
 }
 async function submit(page: Page) {
-  await page.getByRole('button', { name: 'كل الأسئلة' }).click()
+  await finishButton(page).click()
   await page.getByRole('button', { name: 'سلّم الامتحان' }).click()
   await page.waitForURL(/result$/)
 }
@@ -39,14 +42,14 @@ test('رحلة درس كاملة: بسيط، محاولة تانية، ملف، 
   expect((await page.request.get(`/api/files/${file.id}`)).status()).toBe(409)
   expect((await page.request.post(`/api/exams/${hard.id}/attempts`)).status()).toBe(409)
 
-  await page.getByRole('button', { name: 'ابدأ الامتحان' }).click()
+  await begin(page)
   await page.waitForURL(/attempts/)
   const raw = await (await page.request.get(`/api/attempts/${attemptId(page)}`)).text()
   expect(raw).not.toMatch(/is_correct|explanation|source|بيانات تجريبية/)
   await shot(page, 'runner-mobile')
   await noOverflow(page)
   await solve(page, 6, 9)
-  await page.getByRole('button', { name: 'كل الأسئلة' }).click()
+  await finishButton(page).click()
   await expect(page.getByText(/لسه 1 من غير إجابة/)).toBeVisible()
   await shot(page, 'runner-map-mobile')
   await page.getByRole('button', { name: 'سلّم الامتحان' }).click()
@@ -57,7 +60,7 @@ test('رحلة درس كاملة: بسيط، محاولة تانية، ملف، 
   await expect(page.getByText('الصح', { exact: true })).toHaveCount(0)
   await shot(page, 'result-hidden-mobile')
 
-  await page.getByRole('button', { name: 'ابدأ المحاولة التانية' }).click()
+  await begin(page, 'ابدأ المحاولة التانية')
   await page.waitForURL(/attempts\/\d+$/)
   await solve(page, 10)
   await submit(page)
@@ -69,7 +72,7 @@ test('رحلة درس كاملة: بسيط، محاولة تانية، ملف، 
   const res = await page.request.get(`/api/files/${file.id}`)
   expect(res.headers()['content-type']).toBe('application/pdf')
   await page.getByRole('button', { name: 'ذاكرت الملف' }).click()
-  await page.getByRole('button', { name: 'ابدأ الامتحان' }).click()
+  await begin(page)
   await page.waitForURL(/attempts/)
   await solve(page, 15)
   await submit(page)
@@ -78,7 +81,7 @@ test('رحلة درس كاملة: بسيط، محاولة تانية، ملف، 
   expect((await page.request.post(`/api/exams/${hard.id}/attempts`)).status()).toBe(409)
 
   await page.getByRole('link', { name: 'رجوع للدرس' }).click()
-  await page.getByRole('button', { name: 'ابدأ الامتحان' }).click()
+  await begin(page)
   await page.waitForURL(/attempts/)
   const cumulative = await solve(page, 20)
   await submit(page)
@@ -93,7 +96,7 @@ test('النت بيقطع: الإجابات بتتحفظ وتتبعت، والص
   accept(page)
   const [l] = await db`SELECT id FROM lessons WHERE code = 'LOGIC-01-01'`
   await page.goto(`/lessons/${l.id}`)
-  await page.getByRole('button', { name: 'ابدأ الامتحان' }).click()
+  await begin(page)
   await page.waitForURL(/attempts\/\d+$/)
   const id = attemptId(page)
   const ord = await order(id)
@@ -108,14 +111,14 @@ test('النت بيقطع: الإجابات بتتحفظ وتتبعت، والص
   await expect(page.getByText('مفيش نت. كمّل')).toBeVisible()
   await shot(page, 'runner-offline-mobile')
   // التسليم من غير نت مش بيضيع حاجة
-  await page.getByRole('button', { name: 'كل الأسئلة' }).click()
+  await finishButton(page).click()
   await page.getByRole('button', { name: 'سلّم الامتحان' }).click()
   await expect(page.getByText('مقدرناش نسلم دلوقتي').first()).toBeVisible()
   expect(await saved()).toBe(1)
   await page.context().setOffline(false)
   await expect.poll(saved, { timeout: 15_000 }).toBe(3)
   await page.reload()
-  await page.getByRole('button', { name: 'كل الأسئلة' }).click()
+  await finishButton(page).click()
   await page.getByRole('button', { name: /سؤال 3،/ }).click()
   await expect(options(page).nth(3)).toHaveAttribute('aria-pressed', 'true')
   expect((await db`SELECT chosen_option_id AS c FROM attempt_items WHERE attempt_id = ${id} AND position = 3`)[0].c).toBe(ord[2][3])
@@ -131,7 +134,7 @@ test('الوقت بيخلص: بيتسلم لوحده، والمقفول مش ب�
   accept(page)
   const [l] = await db`SELECT id FROM lessons WHERE code = 'PHYM-01-01'`
   await page.goto(`/lessons/${l.id}`)
-  await page.getByRole('button', { name: 'ابدأ الامتحان' }).click()
+  await begin(page)
   await page.waitForURL(/attempts\/\d+$/)
   const id = attemptId(page)
   await options(page).nth(1).click()
@@ -149,7 +152,7 @@ test('الشامل: 60 سؤال بتوزيع IMAT، محاولة واحدة، و
   const page = await as(browser, WHO.mariam)
   accept(page)
   await page.goto('/exams')
-  await page.locator('li').filter({ hasText: 'الشامل 1' }).getByRole('button', { name: 'ابدأ الامتحان' }).click()
+  await begin(page.locator('li').filter({ hasText: 'الشامل 1' }).filter({ has: page.getByRole('button') }).last())
   await page.waitForURL(/attempts\/\d+$/)
   const id = attemptId(page)
   const split = await db`SELECT s.section, count(*)::int AS n FROM attempt_items i JOIN questions q ON q.id = i.question_id JOIN lessons l ON l.id = q.lesson_id JOIN chapters c ON c.id = l.chapter_id JOIN subjects s ON s.id = c.subject_id WHERE attempt_id = ${id} GROUP BY 1`
@@ -212,7 +215,7 @@ test('حد الجهازين: التالت مرفوض، ولما الفريق ي�
   await staff.goto(`/staff/students/${u.id}`)
   await section(staff, 'الأجهزة').getByRole('button', { name: 'امسح الجهاز' }).first().click()
   await expect(section(staff, 'الأجهزة').getByRole('button', { name: 'امسح الجهاز' })).toHaveCount(1)
-  await a.goto('/'); await expect(a).toHaveURL(/login/)
+  await a.goto('/learn'); await expect(a).toHaveURL(/login/)
   await signIn(c, WHO.youssef, PASSWORD)
   await expect(c.getByRole('heading', { name: 'أهلًا يوسف' })).toBeVisible()
   // خروج ودخول من نفس الجهاز مش بيستهلك جهاز جديد
@@ -220,4 +223,53 @@ test('حد الجهازين: التالت مرفوض، ولما الفريق ي�
   await expect(c).toHaveURL(/login/)
   await signIn(c, WHO.youssef)
   await expect(c.getByRole('heading', { name: 'أهلًا يوسف' })).toBeVisible()
+})
+
+test('أدوات الامتحان: الكيبورد والعلامة والاستبعاد بيفضلوا بعد التحديث', async ({ browser }) => {
+  const page = await as(browser, WHO.salma)
+  // أي درس اتشرح وسلمى لسه مادخلتش امتحانه
+  const [l] = await db`SELECT e.lesson_id AS id FROM exams e WHERE e.kind = 'simple' AND EXISTS (SELECT 1 FROM class_sessions c WHERE c.lesson_id = e.lesson_id AND c.status = 'ended')
+    AND NOT EXISTS (SELECT 1 FROM attempts a JOIN users u ON u.id = a.student_id WHERE a.exam_id = e.id AND u.full_name LIKE 'سلمى%') ORDER BY e.id LIMIT 1`
+  await page.goto(`/lessons/${l.id}`)
+  await page.getByRole('button', { name: 'ابدأ الامتحان' }).click()
+  // «مش دلوقتي» مابتبدأش محاولة
+  await page.getByRole('button', { name: 'مش دلوقتي' }).click()
+  await expect(page).toHaveURL(/lessons/)
+  await begin(page)
+  await page.waitForURL(/attempts\/\d+$/)
+  const id = attemptId(page)
+  const ord = await order(id)
+  await expect(page.getByText('كل إجاباتك محفوظة')).toBeVisible()
+  await page.keyboard.press('b')
+  await expect(options(page).nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'استبعد C' }).click()
+  await page.keyboard.press('f')
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('heading', { name: /سؤال 2/ })).toBeVisible()
+  await page.keyboard.press('3')
+  await expect.poll(async () => (await db`SELECT chosen_option_id AS c FROM attempt_items WHERE attempt_id = ${id} ORDER BY position LIMIT 2`).map((r) => r.c)).toEqual([ord[0][1], ord[1][2]])
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'هتراجعه' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'استبعد C' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /سؤال 1، متجاوب، عليه علامة/ }).first()).toBeVisible()
+  await shot(page, 'runner-tools-desktop')
+  await submit(page)
+})
+
+test('التدريب: من الأسئلة اللي إجاباتها ظهرت بس، وبيصحح فورًا', async ({ browser }) => {
+  const page = await as(browser, WHO.ahmed)
+  await page.goto('/practice'); await noOverflow(page); await shot(page, 'practice-desktop')
+  await page.getByRole('link', { name: 'كل الأسئلة' }).first().click()
+  await expect(options(page)).toHaveCount(5)
+  await options(page).first().click()
+  await expect(page.getByText(/^إجابتك (صح|غلط)$/)).toBeVisible()
+  await shot(page, 'practice-answer-desktop')
+  for (let i = 1; await page.getByRole('button', { name: 'السؤال اللي بعده' }).count(); i++) {
+    await page.getByRole('button', { name: 'السؤال اللي بعده' }).click()
+    await expect(page.getByRole('heading', { name: new RegExp(`سؤال ${i + 1} `) })).toBeVisible()
+    await options(page).first().click()
+  }
+  await page.getByRole('button', { name: 'شوف النتيجة' }).click()
+  await expect(page.getByRole('heading', { name: 'خلصت التدريب' })).toBeVisible()
+  await shot(page, 'practice-end-desktop')
 })

@@ -305,3 +305,18 @@ test('دفعة جديدة، وتجديد طالب قديم بنص التمن', a
   await owner.goto(`/staff/students/${await idOf('مريم خالد')}`)
   await shot(owner, 'renewal')
 })
+
+test('الفريق بيعدل وصف الكورس، والزائر بيشوفه', async ({ browser }) => {
+  const page = await as(browser, WHO.owner)
+  await page.goto('/staff/curriculum')
+  const s = section(page, 'أحياء')
+  await s.getByText('عدّل المادة').click()
+  await s.getByLabel(/^وصف الكورس/).fill('وصف جديد للأحياء')
+  await s.getByLabel(/^هتتعلم إيه/).fill('أول نقطة\nتاني نقطة')
+  await s.getByRole('button', { name: 'احفظ' }).click()
+  await expect.poll(async () => (await db`SELECT summary FROM subjects WHERE code = 'BIO'`)[0].summary).toBe('وصف جديد للأحياء')
+  const visitor = await (await browser.newContext()).newPage()
+  await visitor.goto('/courses/BIO')
+  await expect(visitor.getByText('وصف جديد للأحياء')).toBeVisible()
+  await expect(visitor.getByText('تاني نقطة')).toBeVisible()
+})

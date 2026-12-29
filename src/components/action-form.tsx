@@ -32,7 +32,7 @@ export function ActionForm({ action, children, submit, hidden = {}, className = 
         <button className={button} disabled={pending}>{pending ? 'ثواني...' : submit}</button>
         <div role="status">
           {state?.error && <p className="rounded-lg bg-blush px-3 py-2 text-sm text-rosso">{state.error}</p>}
-          {state?.ok && <p className="text-sm font-medium text-pine">{state.ok}</p>}
+          {state?.ok && <p className="text-sm font-medium text-ok">{state.ok}</p>}
           {state?.link && <CopyLink path={state.link} />}
         </div>
       </div>
