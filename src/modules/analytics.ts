@@ -2,20 +2,20 @@ import { sql } from '@/lib/db'
 import { activity } from './activity'
 
 /** الطلبة اللي المدرس أساسي ليهم في المادة، أو كل الدفعة لو مفيش مدرس */
-const subjectOf = sql`LEFT JOIN lessons l ON l.id = e.lesson_id LEFT JOIN chapters c ON c.id = coalesce(e.chapter_id, l.chapter_id) JOIN subjects s ON s.id = coalesce(e.subject_id, c.subject_id)`
+const subjectOf = () => sql`LEFT JOIN lessons l ON l.id = e.lesson_id LEFT JOIN chapters c ON c.id = coalesce(e.chapter_id, l.chapter_id) JOIN subjects s ON s.id = coalesce(e.subject_id, c.subject_id)`
 const mine = (teacherId?: number) => teacherId ? sql`AND EXISTS (SELECT 1 FROM primary_teachers p JOIN enrollments en ON en.id = p.enrollment_id
   WHERE en.student_id = a.student_id AND en.cohort_id = e.cohort_id AND p.subject_id = s.id AND p.teacher_id = ${teacherId} AND p.ends_at IS NULL)` : sql``
-const pct = sql`greatest(0, round(100.0 * sum(a.score_tenths) / nullif(sum(a.max_tenths), 0)))::int`
+const pct = () => sql`greatest(0, round(100.0 * sum(a.score_tenths) / nullif(sum(a.max_tenths), 0)))::int`
 
 export type Point = { label: string; value: number; note?: string }
 
 export const courseAverages = (cohortId: number, teacherId?: number) => sql<Point[]>`
-  SELECT s.name AS label, ${pct} AS value, count(*) || CASE WHEN count(*) = 1 THEN ' exam' ELSE ' exams' END AS note FROM attempts a JOIN exams e ON e.id = a.exam_id ${subjectOf}
+  SELECT s.name AS label, ${pct()} AS value, count(*) || CASE WHEN count(*) = 1 THEN ' exam' ELSE ' exams' END AS note FROM attempts a JOIN exams e ON e.id = a.exam_id ${subjectOf()}
   WHERE e.cohort_id = ${cohortId} AND a.number = 1 AND a.finished_at IS NOT NULL ${mine(teacherId)} GROUP BY s.id ORDER BY s.sort`
 
 /** متوسط امتحانات كل درس عند طلبة المدرس */
 export const lessonAverages = (cohortId: number, teacherId: number) => sql<Point[]>`
-  SELECT l.title AS label, ${pct} AS value, count(DISTINCT a.student_id) || CASE WHEN count(DISTINCT a.student_id) = 1 THEN ' student' ELSE ' students' END AS note FROM attempts a JOIN exams e ON e.id = a.exam_id ${subjectOf}
+  SELECT l.title AS label, ${pct()} AS value, count(DISTINCT a.student_id) || CASE WHEN count(DISTINCT a.student_id) = 1 THEN ' student' ELSE ' students' END AS note FROM attempts a JOIN exams e ON e.id = a.exam_id ${subjectOf()}
   WHERE e.cohort_id = ${cohortId} AND e.lesson_id IS NOT NULL AND a.number = 1 AND a.finished_at IS NOT NULL ${mine(teacherId)} GROUP BY l.id, c.id, s.id ORDER BY s.sort, c.sort, l.sort`
 
 /** نسبة حضور آخر الحصص. الحضور = نص الحصة أو أكتر، من طلبة المدرس الأساسيين */
@@ -47,7 +47,7 @@ export const totals = async (cohortId: number) => (await sql<Totals[]>`
     (SELECT count(*)::int FROM enrollments WHERE cohort_id = ${cohortId} AND status = 'pending') AS pending,
     (SELECT coalesce(sum(p.amount_piastres), 0)::bigint FROM payments p JOIN enrollments e ON e.id = p.enrollment_id WHERE e.cohort_id = ${cohortId}) AS collected,
     (SELECT coalesce(sum(i.amount_piastres), 0)::bigint FROM installments i JOIN enrollments e ON e.id = i.enrollment_id WHERE e.cohort_id = ${cohortId} AND e.status = 'active') AS due,
-    (SELECT ${pct} FROM attempts a JOIN exams e ON e.id = a.exam_id WHERE e.cohort_id = ${cohortId} AND a.number = 1 AND a.finished_at IS NOT NULL) AS average,
+    (SELECT ${pct()} FROM attempts a JOIN exams e ON e.id = a.exam_id WHERE e.cohort_id = ${cohortId} AND a.number = 1 AND a.finished_at IS NOT NULL) AS average,
     (SELECT count(DISTINCT e.student_id)::int FROM ${activity()} x JOIN enrollments e ON e.student_id = x.user_id WHERE e.cohort_id = ${cohortId} AND x.at > now() - interval '7 days') AS week_active`)[0]
 
 /** كل درس في مواد المدرس: اتشرح ولا لأ، وأسئلته وملفه */
