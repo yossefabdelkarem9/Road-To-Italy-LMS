@@ -78,6 +78,10 @@ erDiagram
 
 `full_exam_questions.question_id` عليه UNIQUE، و`pool = 'full_exam'` بيبعد السؤال عن باقي الامتحانات. الاتنين مع بعض بيضمنوا «دايمًا جديدة على الطالب»، حتى للي بيعيد السنة.
 
+### جداول مميزات المنصة
+
+في [0005_platform.sql](../migrations/0005_platform.sql): `chat_messages` و`chat_likes` و`chat_mutes` للشات، و`notes`، و`saved_questions`، و`reviews`، و`certificates`، و`announcements`. الامتحان التراكمي = `chapters.checkpoint`، ونوعه في `exams.kind` اسمه `checkpoint`. أيام المذاكرة مش متخزنة: بتتحسب من نشاط الطالب نفسه.
+
 ## قواعد الكود مسؤول عنها
 
 القاعدة مش بتفرض دول، ولازم اختبار لكل واحدة:
