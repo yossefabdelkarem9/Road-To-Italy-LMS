@@ -3,11 +3,14 @@ import { CourseTile } from '@/components/course-tile'
 import { Cover } from '@/components/cover'
 import { ExamCard } from '@/components/exam-card'
 import { Icon } from '@/components/icon'
+import { WeekGoal } from '@/components/study'
 import { daysLeft, Empty, Meter } from '@/components/ui'
 import { cairoDay, date, day, time } from '@/lib/format'
 import { STEP_DO, courseProgress } from '@/lib/progress'
 import { openStudent } from '@/lib/student'
 import { sql } from '@/lib/db'
+import { study } from '@/modules/activity'
+import { announcements } from '@/modules/announcements'
 import { listSubjects } from '@/modules/curriculum'
 import { primaryTeachers } from '@/modules/enrollment'
 import { lessonStates, steps } from '@/modules/exams/journey'
@@ -17,8 +20,8 @@ import { upcoming } from '@/modules/sessions'
 export const metadata = { title: 'Home' }
 export default async function Home() {
   const { user, enrollment, cohort } = await openStudent()
-  const [sessions, lessons, exams, teachers, subjects, [due]] = await Promise.all([
-    upcoming(cohort.id, { limit: 5 }), lessonStates(user.id, cohort.id), studentExams(user.id, cohort.id), primaryTeachers(enrollment.id), listSubjects(),
+  const [sessions, lessons, exams, teachers, subjects, week, news, [due]] = await Promise.all([
+    upcoming(cohort.id, { limit: 5 }), lessonStates(user.id, cohort.id), studentExams(user.id, cohort.id), primaryTeachers(enrollment.id), listSubjects(), study(user.id), announcements(cohort.id, { limit: 3 }),
     sql<{ due_on: string }[]>`SELECT i.due_on FROM installments i WHERE i.enrollment_id = ${enrollment.id} AND i.amount_piastres > coalesce((SELECT sum(amount_piastres) FROM payments p WHERE p.installment_id = i.id), 0)
       AND (now() AT TIME ZONE 'Africa/Cairo')::date >= i.due_on - ${cohort.reminder_days}::int ORDER BY i.due_on LIMIT 1`,
   ])
@@ -50,8 +53,10 @@ export default async function Home() {
       </div>
       <aside className="grid gap-6 lg:sticky lg:top-24">
         {left.n > 0 && <div className="rounded-lg border border-line bg-surface p-5"><p className="text-soft">Until the IMAT</p><p className="num font-display text-4xl font-semibold text-azure">{left.text}</p><p className="text-sm text-soft">{date(cohort.ends_on)}</p></div>}
-        <section className="rounded-lg border border-line bg-surface p-5"><h2>Upcoming classes</h2>
+        <WeekGoal s={week} />
+        <section className="rounded-lg border border-line bg-surface p-5"><div className="flex items-baseline justify-between"><h2>Upcoming classes</h2><Link className="link text-sm" href="/calendar">Calendar</Link></div>
           {next.length === 0 ? <div className="mt-2"><Empty>No classes scheduled yet.</Empty></div> : <ol className="mt-2 divide-y divide-line">{next.map((s) => <li key={s.id} className="py-3 last:pb-0"><b className="font-medium">{s.lesson}</b><br /><span className="text-sm text-soft">{s.teacher}</span><br /><span className="flex items-center gap-2 text-sm"><Icon name="calendar" className="size-4 text-azure" />{day(s.scheduled_start)}, {time(s.scheduled_start)}</span></li>)}</ol>}</section>
+        {news.length > 0 && <section className="rounded-lg border border-line bg-surface p-5"><div className="flex items-baseline justify-between"><h2>Announcements</h2><Link className="link text-sm" href="/announcements">See all</Link></div><ul className="mt-2 divide-y divide-line">{news.map((a) => <li key={a.id} className="py-3 last:pb-0"><b className="font-medium" dir="auto">{a.title}</b><p className="line-clamp-2 text-sm text-soft" dir="auto">{a.body}</p></li>)}</ul></section>}
         {rest.length > 0 && <section className="rounded-lg border border-line bg-surface p-5"><h2>Also waiting for you</h2><ul className="mt-2 divide-y divide-line">{rest.slice(0, 4).map(({ l, now }) => <li key={l.id}><Link href={`/lessons/${l.id}`} className="block py-3 text-ink no-underline hover:text-azure"><b className="font-medium">{l.title}</b><br /><span className="text-sm text-soft">{STEP_DO[now!.key]}</span></Link></li>)}</ul></section>}
       </aside>
     </div>

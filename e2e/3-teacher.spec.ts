@@ -3,7 +3,7 @@ import { accept, as, db, noOverflow, PHONE, section, shot, WHO } from './helpers
 
 test('the teacher replies, the student gets it, and the time is recorded', async ({ browser }) => {
   const mona = await as(browser, WHO.mona, PHONE)
-  await mona.goto('/teacher')
+  await mona.goto('/teacher/questions')
   const q = mona.locator('li').filter({ hasText: 'smooth ER' }).last()
   await q.getByRole('button', { name: 'Send reply' }).click()
   await expect(q.getByText(/Write/)).toBeVisible()
@@ -23,6 +23,7 @@ test('the teacher replies, the student gets it, and the time is recorded', async
 
 test('another teacher sees the question but cannot answer it', async ({ browser }) => {
   const karim = await as(browser, WHO.karim)
+  await karim.goto('/teacher/questions')
   await expect(karim.getByText('You have replied to every question.')).toBeVisible()
   const [s] = await db`SELECT session_id AS id FROM qa_questions LIMIT 1`
   await karim.goto(`/teacher/sessions/${s.id}`)
@@ -54,10 +55,10 @@ test('the team hides a question and students stop seeing it', async ({ browser }
 test('a question past its deadline appears to the team as late', async ({ browser }) => {
   await db`INSERT INTO qa_questions (session_id, student_id, assigned_teacher_id, body, asked_at, due_at) SELECT session_id, student_id, assigned_teacher_id, 'Old question', now() - interval '13 hours', now() - interval '1 hour' FROM qa_questions LIMIT 1`
   const staff = await as(browser, WHO.staff)
-  await staff.goto('/staff')
+  await staff.goto('/staff/actions')
   await expect(section(staff, /Questions past their reply time/).getByText('Dr. Mona Salem')).toBeVisible()
   const mona = await as(browser, WHO.mona)
-  await mona.goto('/teacher')
+  await mona.goto('/teacher/questions')
   await expect(mona.getByText(/^Late since/)).toBeVisible()
   await shot(mona, 'teacher-late')
 })

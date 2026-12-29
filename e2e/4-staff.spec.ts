@@ -27,7 +27,7 @@ test('new student: sign up, activate by payment, log in, and switch teacher once
 
   const staff = await as(browser, WHO.staff)
   accept(staff)
-  await staff.goto('/staff')
+  await staff.goto('/staff/actions')
   await section(staff, /Waiting for activation/).getByText('Laila Tarek').click()
   const form = section(staff, 'Activate account')
   await form.getByLabel(/^Paid now/).fill('3000')

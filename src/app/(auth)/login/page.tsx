@@ -22,7 +22,7 @@ export default async function Login({ searchParams }: PageProps<'/login'>) {
         <Input label="Email or mobile number" name="login" autoComplete="username" required />
         <Input label="Password" name="password" type="password" autoComplete="current-password" required />
       </ActionForm>
-      <p className="text-soft">Forgot your password? Ask the team for a new link.</p>
+      <p><Link className="link" href="/forgot">Forgot your password?</Link></p>
       <p>New here? <Link className="link" href="/register">Create an account</Link></p>
     </Page>
   )

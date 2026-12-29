@@ -1,5 +1,5 @@
 import { changeTeacherAction } from '@/app/actions/student'
-import { logoutAction } from '@/app/actions/auth'
+import { AccountForms } from '@/components/account-forms'
 import { ActionForm } from '@/components/action-form'
 import { Empty, Fold, Page, Section, Select, Tag } from '@/components/ui'
 import { date, dateTime, egp } from '@/lib/format'
@@ -26,7 +26,7 @@ export default async function Account() {
       <Section title="Devices" note="Your account works on two devices only, and each browser counts as one. If you changed your phone, ask the team to remove the old one.">
         <ul className="grid gap-2">{devices.map((d) => <li key={d.id} className="flex flex-wrap justify-between gap-2"><span>{d.label} {d.id === user.device_id && <Tag tone="green">This device</Tag>}</span><span className="text-sm text-soft">Last login {dateTime(d.last_seen_at)}</span></li>)}</ul>
       </Section>
-      <form action={logoutAction} className="md:hidden"><button className="btn btn-line">Log out</button></form>
+      <AccountForms email={user.email} />
     </Page>
   )
 }

@@ -10,6 +10,7 @@ import { getUser, HOME } from '@/lib/session'
 import { courses, lessonCount } from '@/modules/courses'
 import { currentCohort, splitPrice } from '@/modules/enrollment'
 import { FULL_SECTIONS } from '@/modules/exams/catalog'
+import { ratings } from '@/modules/reviews'
 
 const STEPS: [IconName, string, string][] = [
   ['video', 'Live class', 'Attend with your teacher. If you miss it, the recording follows.'],
@@ -31,6 +32,7 @@ export default async function Landing() {
   if (user) redirect(HOME[user.role])
   const cohort = await currentCohort().catch(() => null)
   const list = cohort ? await courses(cohort.id) : []
+  const rate = await ratings()
   const lessons = list.reduce((n, c) => n + lessonCount(c), 0)
   return <>
     <section className="bg-navy text-white">
@@ -47,7 +49,7 @@ export default async function Landing() {
 
     <section id="courses" className="wrap grid gap-8 py-16 lg:py-20">
       <div className="grid gap-2"><h2 className="!text-3xl">Available courses</h2>{list.length > 0 && <p className="text-lg text-soft">{list.length} courses and {lessons} lessons, all in one subscription.</p>}</div>
-      {list.length === 0 ? <p>Enrolment is closed right now. Courses appear here as soon as the next intake opens.</p> : <ul className="courses">{list.map((c) => <CourseCard key={c.id} c={c} />)}</ul>}
+      {list.length === 0 ? <p>Enrolment is closed right now. Courses appear here as soon as the next intake opens.</p> : <ul className="courses">{list.map((c) => <CourseCard key={c.id} c={c} rating={rate.get(c.id)} />)}</ul>}
     </section>
 
     <section id="how" className="border-y border-line bg-paper py-16 lg:py-20">

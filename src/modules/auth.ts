@@ -3,6 +3,7 @@ import { hash, verify } from '@node-rs/argon2'
 import { sql, tx, type Sql } from '@/lib/db'
 import { AppError, invalid } from '@/lib/errors'
 import { audit } from './audit'
+import { sendEmail } from './notifications'
 
 export type Role = 'student' | 'teacher' | 'staff'
 export type User = { id: number; role: Role; is_owner: boolean; full_name: string; phone: string; email: string | null; device_id: number }
@@ -131,6 +132,57 @@ export async function setPassword(token: string, password: string) {
     await t`DELETE FROM login_failures WHERE phone = ${u.phone}`
   })
 }
+
+/** نسيت كلمة السر: لينك على الإيميل المسجل. مابيرجعش هل الإيميل موجود ولا لأ */
+export async function requestReset(email: string) {
+  const [u] = await sql<{ id: number; recent: boolean }[]>`SELECT u.id, EXISTS (SELECT 1 FROM password_links l WHERE l.user_id = u.id AND l.created_by = u.id AND l.expires_at > now() + interval '23 hours 55 minutes') AS recent
+    FROM users u WHERE lower(u.email) = ${email.trim().toLowerCase()} AND u.disabled_at IS NULL`
+  if (!u || u.recent) return null
+  const path = await createPasswordLink(u.id, u.id)
+  const url = `${process.env.APP_URL ?? ''}${path}`
+  if (process.env.RESEND_API_KEY) await sendEmail({ to: email.trim(), subject: 'Choose a new password', key: `reset-${u.id}-${Date.now()}`, text: `Someone asked for a new password for your Road to Italy account. If it was you, open this link within 24 hours:\n\n${url}\n\nIf it was not you, ignore this email and your password stays the same.` })
+  // من غير خدمة إيميل على جهاز المطور: اللينك في الترمنال. في الإنتاج مابيتكتبش
+  else if (process.env.NODE_ENV !== 'production') console.log(`[password reset] ${url}`)
+  else console.error('Password reset requested, but RESEND_API_KEY is not set.')
+  return path
+}
+
+async function confirmPassword(userId: number, password: string) {
+  const [u] = await sql<{ phone: string; password_hash: string | null; n: number }[]>`SELECT phone, password_hash, (SELECT count(*)::int FROM login_failures f WHERE f.phone = u.phone AND at > now() - interval '15 minutes') AS n FROM users u WHERE id = ${userId}`
+  if (u.n >= 5) throw new AppError('rate_limited', 'Too many wrong attempts. Wait 15 minutes and try again.')
+  if (!u.password_hash || !(await verify(u.password_hash, password))) {
+    await sql`INSERT INTO login_failures (phone) VALUES (${u.phone})`
+    throw invalid('Your current password is wrong.')
+  }
+}
+/** بيخرج كل الأجهزة التانية */
+export async function changePassword(user: User, current: string, next: string) {
+  await confirmPassword(user.id, current)
+  checkPassword(next)
+  const hashed = await hash(next)
+  await tx(async (t) => {
+    await t`UPDATE users SET password_hash = ${hashed} WHERE id = ${user.id}`
+    await t`DELETE FROM auth_sessions WHERE user_id = ${user.id} AND device_id <> ${user.device_id}`
+    await audit(t, user.id, 'password.change', 'users', user.id)
+  })
+}
+/** الإيميل بيستخدم في الدخول وفي نسيت كلمة السر، فلازم كلمة السر الحالية */
+export async function changeEmail(userId: number, email: string, password: string) {
+  await confirmPassword(userId, password)
+  const [taken] = await sql`SELECT 1 FROM users WHERE lower(email) = ${email.toLowerCase()} AND id <> ${userId}`
+  if (taken) throw invalid('Another account already uses this email.')
+  await sql`UPDATE users SET email = ${email.toLowerCase()} WHERE id = ${userId}`
+  await audit(sql, userId, 'email.change', 'users', userId)
+}
+export const getProfile = async (userId: number) => (await sql<{ headline: string | null; bio: string | null }[]>`SELECT headline, bio FROM users WHERE id = ${userId}`)[0]
+export const saveProfile = (userId: number, headline: string | null, bio: string | null) => sql`UPDATE users SET headline = ${headline}, bio = ${bio} WHERE id = ${userId}`
+
+/** صفحة المدرس العامة */
+export type TeacherPage = { id: number; name: string; headline: string | null; bio: string | null; classes: number; courses: { id: number; code: string; name: string; section: string | null }[] }
+export const teacherPage = async (id: number, cohortId: number) => (await sql<TeacherPage[]>`
+  SELECT u.id, u.full_name AS name, u.headline, u.bio, (SELECT count(*)::int FROM class_sessions cs WHERE cs.teacher_id = u.id AND cs.status = 'ended') AS classes,
+    (SELECT json_agg(json_build_object('id', s.id, 'code', s.code, 'name', s.name, 'section', s.section) ORDER BY s.sort) FROM subjects s JOIN subject_teachers t ON t.subject_id = s.id WHERE t.teacher_id = u.id AND t.cohort_id = ${cohortId}) AS courses
+  FROM users u WHERE u.id = ${id} AND u.role = 'teacher' AND u.disabled_at IS NULL AND EXISTS (SELECT 1 FROM subject_teachers t WHERE t.teacher_id = u.id AND t.cohort_id = ${cohortId})`)[0] as TeacherPage | undefined
 
 /** اسم مفهوم للجهاز من الـ user agent */
 export function deviceLabel(ua: string) {

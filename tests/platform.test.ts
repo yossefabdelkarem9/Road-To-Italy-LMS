@@ -3,7 +3,15 @@ import { sql } from '@/lib/db'
 import * as Auth from '@/modules/auth'
 import * as Chat from '@/modules/chat'
 import * as C from '@/modules/curriculum'
-import { startAttempt } from '@/modules/exams/attempts'
+import { studyStats } from '@/modules/activity'
+import * as Ann from '@/modules/announcements'
+import { events, ics } from '@/modules/calendar'
+import * as Cert from '@/modules/certificates'
+import { markFileOpened, markStudied, startAttempt, submitAttempt } from '@/modules/exams/attempts'
+import { practiceSet, savedCount } from '@/modules/exams/practice'
+import * as Rev from '@/modules/reviews'
+import { setSaved } from '@/modules/saved'
+import { search } from '@/modules/search'
 import * as N from '@/modules/notes'
 import { questions, student, taught, world, type World } from './factory'
 
@@ -118,4 +126,132 @@ test('notes are private and keep their time', async () => {
   await expect(N.saveNote(other.id, { id: n.id, lesson: n.lesson_id, session: null, at: null, body: 'y' })).rejects.toMatchObject({ code: 'not_found' })
   await N.deleteNote(other.id, n.id)
   expect((await N.notes(s.id)).length).toBe(1)
+})
+
+const solve = async (id: number, examKind = 'simple') => {
+  const [e] = await sql`SELECT id FROM exams WHERE cohort_id = ${w.cohort.id} AND kind = ${examKind} ORDER BY id LIMIT 1`
+  const a = await startAttempt(id, e.id)
+  await submitAttempt(id, a)
+  return { a, exam: e.id }
+}
+
+test('study stats: today does not break a streak, and the week starts on Saturday', () => {
+  const days = ['2026-12-20', '2026-12-26', '2026-12-27', '2026-12-28'].map((d) => ({ d, n: 1 }))
+  const s = studyStats(days, '2026-12-29', 4)
+  expect([s.streak, s.best, s.done]).toEqual([3, 3, 3])
+  expect(s.week[0].d).toBe('2026-12-26')
+  expect(s.week.filter((d) => d.future).length).toBe(3)
+  expect(studyStats(days, '2026-12-30', 4).streak).toBe(0)
+  expect(studyStats([], '2026-12-30', 4)).toMatchObject({ streak: 0, best: 0, done: 0 })
+})
+
+test('saved questions: only from finished exams, and practised only once answers are out', async () => {
+  await taught(w)
+  const { a, exam } = await solve(s.id)
+  const [q] = await sql`SELECT q.code FROM attempt_items i JOIN questions q ON q.id = i.question_id WHERE i.attempt_id = ${a} LIMIT 1`
+  await setSaved(s.id, q.code, true); await setSaved(s.id, q.code, true)
+  await expect(setSaved((await student(w)).id, q.code, true)).rejects.toMatchObject({ code: 'not_found' })
+  expect(await savedCount(s.id, w.cohort.id)).toBe(0)
+  await sql`UPDATE attempts SET declined_retry_at = now() WHERE exam_id = ${exam} AND student_id = ${s.id}`
+  expect((await practiceSet(s.id, w.cohort.id, { only: 'saved' })).map((x) => [x.code, x.saved])).toEqual([[q.code, true]])
+  await setSaved(s.id, q.code, false)
+  expect(await practiceSet(s.id, w.cohort.id, { only: 'saved' })).toEqual([])
+})
+
+test('announcements: teachers write to their own courses only, and removing one clears its notification', async () => {
+  const post = (by: Auth.User, subject_id: number | null) => Ann.publish({ cohort_id: w.cohort.id, subject_id, title: 'Hi', body: 'x', pinned: false }, by)
+  await expect(post(w.t1, null)).rejects.toMatchObject({ code: 'invalid' })
+  const [other] = await sql`SELECT id FROM subjects WHERE id <> ${w.subject.id} LIMIT 1`
+  if (other) await expect(post(w.t1, other.id)).rejects.toMatchObject({ code: 'invalid' })
+  const id = await post(w.t1, w.subject.id)
+  const got = async () => (await sql`SELECT user_id FROM notifications WHERE dedupe_key = ${`announcement:${id}`}`).map((r) => r.user_id)
+  expect(await got()).toContain(s.id); expect(await got()).not.toContain(w.t1.id)
+  await expect(Ann.remove(id, w.t2)).rejects.toMatchObject({ code: 'not_found' })
+  await Ann.remove(id, w.staff)
+  expect(await got()).toEqual([]); expect(await Ann.announcements(w.cohort.id)).toEqual([])
+})
+
+test('reviews need an exam first, use a short name, and hidden ones do not count', async () => {
+  await taught(w)
+  await expect(Rev.saveReview(s.id, w.subject.id, 5, 'x')).rejects.toMatchObject({ code: 'invalid' })
+  await solve(s.id)
+  await Rev.saveReview(s.id, w.subject.id, 2, 'x'); await Rev.saveReview(s.id, w.subject.id, 4, 'Good')
+  await sql`UPDATE users SET full_name = 'Laila Hassan' WHERE id = ${s.id}`
+  const [r] = await Rev.courseReviews(w.subject.id)
+  expect([r.name, r.stars, r.body]).toEqual(['Laila H.', 4, 'Good'])
+  expect((await Rev.ratings()).get(w.subject.id)).toMatchObject({ stars: 4, n: 1 })
+  await Rev.setHidden(r.id, true, w.staff.id)
+  await Rev.saveReview(s.id, w.subject.id, 5, 'Again')
+  expect(await Rev.courseReviews(w.subject.id)).toEqual([]); expect((await Rev.ratings()).has(w.subject.id)).toBe(false)
+})
+
+test('a certificate needs the whole course, and is issued once', async () => {
+  await taught(w)
+  await expect(Cert.issueCertificate(s.id, w.cohort.id, w.subject.id)).rejects.toMatchObject({ code: 'invalid' })
+  // كورس تاني فيه درس واحد، بيخلص كله
+  const [sub] = await sql`INSERT INTO subjects (code, name, sort) VALUES (${w.subject.code + 'X'}, 'One lesson', 9) RETURNING *`
+  const [c] = await sql`INSERT INTO chapters (subject_id, code, title, sort) VALUES (${sub.id}, ${sub.code + '-01'}, 'c', 1) RETURNING *`
+  await sql`UPDATE lessons SET chapter_id = ${c.id} WHERE id = ${w.lessons[0].id}`
+  await solve(s.id)
+  const [e] = await sql`SELECT id FROM enrollments WHERE student_id = ${s.id}`
+  await sql`INSERT INTO study_files (cohort_id, lesson_id, title, storage_key, uploaded_by) VALUES (${w.cohort.id}, ${w.lessons[0].id}, 'f', ${'k' + s.id}, ${w.staff.id})`
+  await markFileOpened(e.id, w.lessons[0].id); await markStudied(s.id, w.lessons[0].id)
+  await expect(Cert.issueCertificate(s.id, w.cohort.id, sub.id)).rejects.toMatchObject({ code: 'invalid' })
+  await solve(s.id, 'hard')
+  const code = await Cert.issueCertificate(s.id, w.cohort.id, sub.id)
+  expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+  expect(await Cert.issueCertificate(s.id, w.cohort.id, sub.id)).toBe(code)
+  expect(await Cert.certificate(code.toLowerCase())).toMatchObject({ course: 'One lesson', lessons: 1 })
+  expect(await Cert.certificate('NOPE')).toBeUndefined()
+})
+
+test('reset by email: quiet for unknown emails, one link every few minutes, and the link works once', async () => {
+  const mail = `r${s.id}@example.test`
+  await sql`UPDATE users SET email = ${mail}, password_hash = ${await Auth.hashPassword('password1')} WHERE id = ${s.id}`
+  expect(await Auth.requestReset('nobody@example.test')).toBeNull()
+  const path = (await Auth.requestReset(mail.toUpperCase()))!
+  expect(await Auth.requestReset(mail)).toBeNull()
+  await Auth.setPassword(path.split('/').pop()!, 'password2')
+  await expect(Auth.setPassword(path.split('/').pop()!, 'password3')).rejects.toMatchObject({ code: 'invalid' })
+  expect((await Auth.login({ login: mail, password: 'password2', deviceLabel: 'x' })).role).toBe('student')
+})
+
+test('changing the password or email needs the current password, and logs out other devices', async () => {
+  const mail = `c${s.id}@example.test`
+  await sql`UPDATE users SET email = ${mail}, password_hash = ${await Auth.hashPassword('password1')} WHERE id = ${s.id}`
+  await sql`UPDATE devices SET revoked_at = now(), revoked_by = ${w.staff.id} WHERE user_id = ${s.id}`
+  const a = await Auth.login({ login: mail, password: 'password1', deviceLabel: 'a' }), b = await Auth.login({ login: mail, password: 'password1', deviceLabel: 'b' })
+  const me = (await Auth.userBySession(a.session))!
+  await expect(Auth.changePassword(me, 'wrong', 'password2')).rejects.toMatchObject({ code: 'invalid' })
+  await Auth.changePassword(me, 'password1', 'password2')
+  expect(await Auth.userBySession(b.session)).toBeNull(); expect(await Auth.userBySession(a.session)).not.toBeNull()
+  const other = await student(w)
+  await sql`UPDATE users SET email = 'taken@example.test' WHERE id = ${other.id}`
+  await expect(Auth.changeEmail(s.id, 'Taken@example.test', 'password2')).rejects.toMatchObject({ code: 'invalid' })
+  await Auth.changeEmail(s.id, `new${mail}`, 'password2')
+  for (let i = 0; i < 4; i++) await expect(Auth.changeEmail(s.id, 'x@example.test', 'nope')).rejects.toMatchObject({ code: 'invalid' })
+  await expect(Auth.changeEmail(s.id, 'x@example.test', 'password2')).rejects.toMatchObject({ code: 'rate_limited' })
+})
+
+test('search stays inside what each role can open', async () => {
+  const [me] = await sql<Auth.User[]>`UPDATE users SET full_name = 'Zeyad Unique' WHERE id = ${s.id} RETURNING *`
+  const names = async (u: Auth.User, q: string) => (await search(u, q)).flatMap((g) => g.items.map((i) => i.title))
+  expect(await names(w.staff, 'zeyad uni')).toEqual(['Zeyad Unique'])
+  expect(await names(w.t1, 'Zeyad Uni')).toEqual(['Zeyad Unique'])
+  expect(await names(w.t2, 'Zeyad Uni')).toEqual([])
+  expect(await names({ ...me, device_id: 1 }, 'Zeyad Uni')).toEqual([])
+  expect(await names(w.staff, '%%')).toEqual([])
+  expect(await names(w.staff, 'z')).toEqual([])
+})
+
+test('calendar: roles see their own events, and the file is valid for long and special titles', async () => {
+  const id = await taught(w)
+  const from = new Date(Date.now() - 40 * 86400_000), to = new Date(Date.now() + 86400_000)
+  const [me] = await sql<Auth.User[]>`SELECT * FROM users WHERE id = ${s.id}`
+  expect((await events({ ...me, device_id: 1 }, w.cohort.id, from, to)).find((e) => e.kind === 'class')?.href).toBe(`/sessions/${id}`)
+  expect(await events(w.t2, w.cohort.id, from, to)).toEqual([])
+  const file = ics([{ key: 'k', kind: 'class', title: 'Acids, bases; and “salts” '.repeat(6), sub: 'x', at: new Date('2026-12-29T10:00:00Z'), end: null, href: '/x' }], 'https://x.test')
+  expect(file).toContain('DTSTART:20261229T100000Z\r\nDTEND:20261229T103000Z')
+  expect(file).toContain('Acids\\, bases\\; and')
+  for (const line of file.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75)
 })

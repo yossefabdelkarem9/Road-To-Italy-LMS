@@ -164,7 +164,7 @@ export async function attemptForRunner(studentId: number, attemptId: number) {
   return { id: a.id, title: a.title, kind: a.kind, number: a.number, deadlineAt: a.deadline_at.getTime(), serverNow: Date.now(), items }
 }
 
-export type ResultItem = { position: number; html: string; image: string | null; correct: boolean; blank: boolean; origin: string; topic: string | null; lesson: string
+export type ResultItem = { position: number; code: string; html: string; image: string | null; correct: boolean; blank: boolean; origin: string; topic: string | null; lesson: string
   options: { id: number; html: string; chosen: boolean; right: boolean | null }[]; explanation: string | null }
 
 export async function attemptResult(studentId: number, attemptId: number) {
@@ -180,13 +180,13 @@ export async function attemptResult(studentId: number, attemptId: number) {
   // الشامل: الإجابات بعد ما آخر واحد بدأ يخلص
   const revealAt = exam.kind === 'full' ? new Date(exam.closes_at!.getTime() + exam.duration_seconds * 1000) : null
   const reveal = !canRetry && !retryOpen && (!revealAt || Date.now() >= revealAt.getTime())
-  const rows = await sql<{ position: number; stem: string; image_key: string | null; option_order: number[]; chosen_option_id: number | null; is_correct: boolean; origin: string; explanation: string; topic: string | null; lesson: string; options: Record<string, { b: string; c: boolean }> }[]>`
-    SELECT i.position, q.stem, q.image_key, to_json(i.option_order) AS option_order, i.chosen_option_id, i.is_correct, i.origin, q.explanation, tp.name AS topic, l.title AS lesson,
+  const rows = await sql<{ position: number; code: string; stem: string; image_key: string | null; option_order: number[]; chosen_option_id: number | null; is_correct: boolean; origin: string; explanation: string; topic: string | null; lesson: string; options: Record<string, { b: string; c: boolean }> }[]>`
+    SELECT i.position, q.code, q.stem, q.image_key, to_json(i.option_order) AS option_order, i.chosen_option_id, i.is_correct, i.origin, q.explanation, tp.name AS topic, l.title AS lesson,
       (SELECT json_object_agg(o.id, json_build_object('b', o.body, 'c', o.is_correct)) FROM question_options o WHERE o.question_id = q.id) AS options
     FROM attempt_items i JOIN questions q ON q.id = i.question_id JOIN lessons l ON l.id = q.lesson_id LEFT JOIN topics tp ON tp.id = q.topic_id
     WHERE i.attempt_id = ${attemptId} ORDER BY i.position`
   const items: ResultItem[] = rows.map((r) => ({
-    position: r.position, html: renderText(r.stem), image: r.image_key, correct: r.is_correct, blank: r.chosen_option_id === null, origin: r.origin, topic: r.topic, lesson: r.lesson,
+    position: r.position, code: r.code, html: renderText(r.stem), image: r.image_key, correct: r.is_correct, blank: r.chosen_option_id === null, origin: r.origin, topic: r.topic, lesson: r.lesson,
     options: r.option_order.map((id) => ({ id, html: renderText(r.options[id].b), chosen: id === r.chosen_option_id, right: reveal ? r.options[id].c : null })),
     explanation: reveal ? renderText(r.explanation) : null,
   }))

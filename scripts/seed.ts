@@ -7,6 +7,8 @@ import { activate, currentCohort, register, setBlocked } from '../src/modules/en
 import { ensureDailyReview, ensureLessonExams, generateFull, publishFull, scheduleExam } from '../src/modules/exams/catalog'
 import { markFileOpened, markStudied, saveAnswers, startAttempt, submitAttempt } from '../src/modules/exams/attempts'
 import { ask, reply } from '../src/modules/qa'
+import { publish } from '../src/modules/announcements'
+import { issueCertificate } from '../src/modules/certificates'
 import { prepareParentReports } from '../src/modules/reports'
 import { demoQuestion } from './demo-questions'
 
@@ -123,6 +125,7 @@ await session('BIO-01-02', 0, 9 * D, { status: 'ended', recording: true })
 await session('CHEM-01-02', 0, 6 * D, { status: 'ended', recording: true })
 await session('ENG-01-01', 0, 4 * D, { status: 'ended', recording: true })
 await session('ENG-02-01', 0, 2 * D, { status: 'ended', recording: true })
+await session('ENG-03-01', 0, 1 * D, { status: 'ended', recording: true })
 await session('BIO-01-03', 0, 5, { status: 'ended' })
 await session('LOGIC-01-02', 0, 0.5, { status: 'live' })
 await session('PHYM-01-02', 0, -20, { status: 'scheduled' })
@@ -170,6 +173,10 @@ await journey(ahmed, 'PHYM-01-01', [0.5, 0.7, 0], 11, 'simple')
 await journey(mariam, 'BIO-01-01', [1, 1, 0.95], 16, 'hard')
 await journey(mariam, 'BIO-01-02', [0.9, 1, 0.9], 6, 'cumulative')
 await journey(mariam, 'CHEM-01-01', [0.9, 1, 0.85], 14, 'hard')
+// مريم خلصت كورس القراءة كله، فليها شهادة
+await journey(mariam, 'ENG-01-01', [0.9, 0.95, 0.85], 3, 'hard')
+await journey(mariam, 'ENG-02-01', [1, 1, 0.9], 1.5, 'cumulative')
+await journey(mariam, 'ENG-03-01', [0.95, 1, 0.9], 0.5, 'cumulative')
 await journey(youssef, 'BIO-01-01', [0.3, 0.5, 0.35], 12, 'hard')
 await journey(salma, 'BIO-01-01', [0.5, 0.8, 0.6], 14, 'hard')
 await journey(omar, 'BIO-01-01', [0.4, 0.6, 0.4], 13, 'hard')
@@ -198,6 +205,17 @@ if (short.length) throw new Error('demo bank too small for a full exam')
 await publishFull(full, owner.id)
 await scheduleExam({ cohort_id: cohort.id, kind: 'full', subject_id: null, title: 'Full mock 2', opens_at: ago(-11 * D), closes_at: ago(-13 * D) }, owner.id)
 await prepareParentReports(cohort)
+
+// ===== إعلانات وتقييمات وشهادة =====
+await publish({ cohort_id: cohort.id, subject_id: null, title: 'The first full mock is open', body: 'You have 100 minutes and one attempt, like the real exam. Answers appear for everyone once it closes.\n\nFind a quiet place, put your phone away, and skip any question that takes more than two minutes.', pinned: true }, owner)
+await publish({ cohort_id: cohort.id, subject_id: bio, title: 'Bring your genetics questions to the next class', body: 'We start Mendel’s laws this week. Read the study file first, and write down anything that is not clear. We will solve your questions in the first 15 minutes.', pinned: false }, teachers.BIO[0])
+const rate = async (s: U, code: string, stars: number, body: string | null) => { await sql`INSERT INTO reviews (student_id, subject_id, stars, body) VALUES (${s.id}, ${subjects.find((x) => x.code === code)!.id}, ${stars}, ${body})` }
+await rate(mariam, 'BIO', 5, 'Every class starts from real exam questions, so I always knew why we were studying each part.')
+await rate(ahmed, 'BIO', 4, 'Clear explanations. I would like a few more solved examples on division.')
+await rate(salma, 'BIO', 5, null)
+await rate(mariam, 'CHEM', 4, 'The calculation shortcuts saved me a lot of time.')
+await rate(mariam, 'ENG', 5, 'Short texts every class, and the vocabulary finally stays with me.')
+await issueCertificate(mariam.id, cohort.id, subjects.find((x) => x.code === 'ENG')!.id)
 
 // شات الحصة اللايف وحصة خلصت، وملاحظات
 const who = async (name: string) => (await sql<U[]>`SELECT *, NULL AS device_id FROM users WHERE full_name = ${name}`)[0]

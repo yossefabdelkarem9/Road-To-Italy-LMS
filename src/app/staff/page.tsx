@@ -1,36 +1,30 @@
-import Link from 'next/link'
-import { Empty, Page, Section, Tag } from '@/components/ui'
-import { date, dateTime, egp } from '@/lib/format'
+import { BarList, Stats } from '@/components/bars'
+import { ColumnChart } from '@/components/charts'
+import { Page, Section } from '@/components/ui'
+import { count, date, egp, percent } from '@/lib/format'
 import { cohortContext } from '@/lib/staff'
-import { lessonCoverage, TARGET } from '@/modules/bank'
+import { classAttendance, courseAverages, dailyActive, totals, weeklyRevenue } from '@/modules/analytics'
 import { overdueQuestions } from '@/modules/qa'
-import { latePayments } from '@/modules/reports'
-import { allSessions } from '@/modules/sessions'
-import { listStudents } from '@/modules/students'
 
-export const metadata = { title: 'Needs action' }
+export const metadata = { title: 'Dashboard' }
+const short = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const plus = (d: string, n: number) => new Date(Date.parse(d) + n * 86400_000).toISOString().slice(0, 10)
 export default async function Staff() {
   const { cohort } = await cohortContext('staff')
-  const [pending, qa, pay, sessions, cover] = await Promise.all([listStudents(cohort.id, { access: 'pending' }), overdueQuestions(), latePayments(cohort.id), allSessions(cohort.id), lessonCoverage()])
-  const now = Date.now()
-  const live = sessions.filter((s) => s.status === 'live')
-  const soon = sessions.filter((s) => s.status === 'scheduled' && s.scheduled_start.getTime() < now + 36 * 3600_000).reverse()
-  const noRecording = sessions.filter((s) => s.status === 'ended' && ['none', 'failed'].includes(s.recording_status))
-  const youtube = sessions.filter((s) => s.status === 'ended' && s.recording_status === 'ready' && s.youtube_id && !s.youtube_removed_at)
-  const short = cover.filter((l) => l.next && l.next.getTime() < now + 28 * 86400_000 && (l.easy < TARGET.easy || l.hard < TARGET.hard))
-  const groups: { title: string; items: { key: string; href: string; main: string; side: React.ReactNode }[] }[] = [
-    { title: 'Live now', items: live.map((s) => ({ key: `l${s.id}`, href: `/staff/sessions/${s.id}`, main: s.lesson, side: <Tag tone="red">Remember to press “End class”</Tag> })) },
-    { title: 'Waiting for activation', items: pending.map((s) => ({ key: `p${s.id}`, href: `/staff/students/${s.id}`, main: s.full_name, side: dateTime(s.created_at) })) },
-    { title: 'Questions past their reply time', items: qa.map((q) => ({ key: `q${q.id}`, href: `/staff/sessions/${q.session_id}#q${q.id}`, main: q.teacher, side: dateTime(q.asked_at) })) },
-    { title: 'Classes coming up', items: soon.map((s) => ({ key: `s${s.id}`, href: `/staff/sessions/${s.id}`, main: `${s.lesson}, ${s.teacher}`, side: <>{dateTime(s.scheduled_start)} {!s.youtube_id && <Tag tone="red">No link</Tag>}</> })) },
-    { title: 'Classes missing a recording', items: noRecording.map((s) => ({ key: `r${s.id}`, href: `/staff/sessions/${s.id}`, main: `${s.lesson}, ${s.teacher}`, side: dateTime(s.ended_at) })) },
-    { title: 'YouTube copies to delete', items: youtube.map((s) => ({ key: `y${s.id}`, href: `/staff/sessions/${s.id}`, main: `${s.lesson}, ${s.teacher}`, side: dateTime(s.ended_at) })) },
-    { title: 'Overdue payments', items: pay.map((p) => ({ key: `d${p.student_id}${p.due_on}`, href: `/staff/students/${p.student_id}`, main: p.full_name, side: <>{egp(p.remaining)} since {date(p.due_on)} {p.blocked && <Tag tone="red">Paused</Tag>}</> })) },
-    { title: 'Upcoming lessons short of questions', items: short.map((l) => ({ key: `c${l.id}`, href: `/staff/questions?lesson=${l.id}`, main: `${l.subject}: ${l.title}`, side: <span className="num">Easy {l.easy}/{TARGET.easy}, hard {l.hard}/{TARGET.hard}</span> })) },
-  ].filter((g) => g.items.length)
-  const stats: [string, number, string][] = [['Waiting for activation', pending.length, '/staff/students?access=pending'], ['Overdue questions', qa.length, '/staff/reports'], ['Classes in the next 36 hours', soon.length, '/staff/sessions'], ['Overdue payments', pay.length, '/staff/students']]
-  return <Page title="Needs action" sub={cohort.name}>
-    <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">{stats.map(([t, n, href]) => <li key={t}><Link href={href} className="block bg-surface p-4 text-ink no-underline hover:bg-sky sm:p-5"><span className="num font-display text-3xl font-semibold">{n}</span><br /><span className="text-sm text-soft">{t}</span></Link></li>)}</ul>
-    {groups.length === 0 ? <Empty>All clear. Nothing is waiting for you.</Empty> : <div className="grid items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">{groups.map((g) => <Section key={g.title} title={`${g.title} (${g.items.length})`}><ul className="-my-2 divide-y divide-line">{g.items.slice(0, 8).map((i) => <li key={i.key}><Link href={i.href} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-ink no-underline"><span className="font-medium">{i.main}</span><span className="text-sm text-soft">{i.side}</span></Link></li>)}</ul></Section>)}</div>}
-  </Page>
+  const [t, active, money, courses, att, late] = await Promise.all([totals(cohort.id), dailyActive(cohort.id), weeklyRevenue(cohort.id), courseAverages(cohort.id), classAttendance(cohort.id), overdueQuestions()])
+  const seen = att.reduce((n, a) => n + a.attended, 0), all = att.reduce((n, a) => n + a.total, 0)
+  return <Page title="Dashboard" sub={cohort.name}>
+    <Stats items={[
+      { label: 'Active students', value: t.active, note: `${t.week_active} studied in the last 7 days`, href: '/staff/students' },
+      { label: 'Collected', value: egp(t.collected), note: t.due ? `${percent(t.collected, t.due)}% of ${egp(t.due)}` : undefined },
+      { label: 'Live attendance', value: all ? `${percent(seen, all)}%` : '-', note: att.length ? `Last ${att.length} classes` : undefined, href: '/staff/reports' },
+      { label: 'Average score', value: t.average === null ? '-' : `${t.average}%`, note: 'First attempts, all exams', href: '/staff/reports' },
+    ]} />
+    {(t.pending > 0 || late.length > 0) && <p className="rounded-md bg-sand px-4 py-3 text-ochre">{[t.pending > 0 && `${count(t.pending, 'student is', 'students are')} waiting for activation`, late.length > 0 && `${count(late.length, 'question is', 'questions are')} past the reply time`].filter(Boolean).join(', and ')}. <a className="font-medium underline" href="/staff/actions">See what needs action</a></p>}
+    <div className="grid items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+      <Section title="Students studying each day" note="Last 30 days: exams, classes, recordings, notes and questions"><ColumnChart unit="count" head="Students" label={`Students studying each day over the last 30 days. Today: ${active.at(-1)?.n ?? 0}.`} data={active.map((d) => ({ short: short(d.d), full: date(d.d), value: d.n }))} /></Section>
+      <Section title="Payments received each week" note="Last 8 weeks"><ColumnChart unit="egp" head="Received" label={`Payments received each week over the last 8 weeks. This week: ${egp(money.at(-1)?.amount ?? 0)}.`} data={money.map((w) => ({ short: short(w.d), full: `${short(w.d)} to ${short(plus(w.d, 6))}`, value: w.amount }))} /></Section>
+      <Section title="Average score by course" note="First attempts, with negative marking"><BarList empty="Scores appear after the first exam." rows={courses.map((c) => ({ key: c.label, label: c.label, value: c.value, note: c.note }))} /></Section>
+      <Section title="Attendance by class" note="Main teacher’s students who stayed for at least half of the class"><BarList empty="Nothing yet." rows={att.map((a) => ({ key: a.id, label: a.lesson, note: `${a.teacher}, ${a.attended} of ${a.total}`, value: percent(a.attended, a.total), href: `/staff/sessions/${a.id}` }))} /></Section>
+    </div></Page>
 }

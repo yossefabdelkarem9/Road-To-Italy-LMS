@@ -1,10 +1,16 @@
 'use server'
-import { read, run, type ActionState } from '@/lib/action'
+import { redirect, unstable_rethrow } from 'next/navigation'
+import { failure, read, run, type ActionState } from '@/lib/action'
+import { requireRole } from '@/lib/session'
 import { saveImage } from '@/lib/storage'
+import { setGoal } from '@/modules/activity'
+import { issueCertificate } from '@/modules/certificates'
 import { changeTeacher, openEnrollment } from '@/modules/enrollment'
 import { declineRetry, markStudied } from '@/modules/exams/attempts'
 import { deleteNote, saveNote, seconds } from '@/modules/notes'
 import { ask } from '@/modules/qa'
+import { saveReview } from '@/modules/reviews'
+import { setSaved } from '@/modules/saved'
 
 export async function askAction(_: ActionState, form: FormData) {
   return run(['student'], async (u) => {
@@ -38,4 +44,22 @@ export async function saveNoteAction(_: ActionState, form: FormData) {
 }
 export async function deleteNoteAction(_: ActionState, form: FormData) {
   return run(['student'], async (u) => { await deleteNote(u.id, read(form).id('id')) })
+}
+export async function goalAction(_: ActionState, form: FormData) {
+  return run(['student'], async (u) => { await setGoal(u.id, read(form).int('goal', 'your goal', 1, 7)); return 'Goal saved' })
+}
+export async function reviewAction(_: ActionState, form: FormData) {
+  return run(['student'], async (u) => {
+    const f = read(form)
+    await openEnrollment(u.id)
+    await saveReview(u.id, f.id('subject'), f.int('stars', 'the rating', 1, 5), f.opt('body', 1000))
+    return 'Thank you. Your review is saved'
+  })
+}
+export async function certificateAction(_: ActionState, form: FormData) {
+  return run(['student'], async (u) => { redirect(`/certificates/${await issueCertificate(u.id, (await openEnrollment(u.id)).cohort_id, read(form).id('subject'))}`) })
+}
+export async function saveQuestionAction(_: ActionState, form: FormData) {
+  // من غير run عشان تحديث الصفحة كان هيغير أسئلة التدريب وهو لسه بيحل
+  try { const u = await requireRole('student'); const f = read(form); await setSaved(u.id, f.str('code', 'the question', 60), f.on('on')); return null } catch (e) { unstable_rethrow(e); return failure(e) }
 }

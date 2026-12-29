@@ -26,7 +26,7 @@ async function closedReason(s: Session, user: User, db: Sql = sql): Promise<stri
 }
 
 /** «Ahmed M.»: الطالب مش بيشوف الاسم الكامل لزميله */
-const shortName = (n: string) => { const [a, b] = n.split(/\s+/); return b ? `${a} ${b[0]}.` : a }
+export const shortName = (n: string) => { const [a, b] = n.split(/\s+/); return b ? `${a} ${b[0]}.` : a }
 
 async function messages(s: Session, user: User, after: number, only?: number): Promise<ChatMessage[]> {
   type Row = Omit<ChatMessage, 'role' | 'mine'> & { role: string }

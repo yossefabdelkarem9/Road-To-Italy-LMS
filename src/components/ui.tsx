@@ -17,7 +17,7 @@ export function Page({ title, sub, actions, children }: { title: string; sub?: R
 }
 
 export function Section({ title, id, note, children }: { title: string; id?: string; note?: React.ReactNode; children: React.ReactNode }) {
-  return <section id={id} className="card grid gap-4 [&>*]:min-w-0"><div><h2>{title}</h2>{note && <p className="text-sm text-soft">{note}</p>}</div>{children}</section>
+  return <section id={id} className="card grid content-start gap-4 [&>*]:min-w-0"><div><h2>{title}</h2>{note && <p className="text-sm text-soft">{note}</p>}</div>{children}</section>
 }
 
 export const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-soft">{children}</p>

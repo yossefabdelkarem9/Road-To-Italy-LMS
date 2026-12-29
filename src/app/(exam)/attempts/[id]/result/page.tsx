@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { declineAction } from '@/app/actions/student'
 import { ActionForm } from '@/components/action-form'
 import { ReviewList } from '@/components/review-list'
+import { SaveQuestion } from '@/components/save-question'
 import { StartExam } from '@/components/start-exam'
 import { Bar, Brand, Html, Img, Tag } from '@/components/ui'
 import { dateTime, percent, score } from '@/lib/format'
@@ -10,6 +11,7 @@ import { or404 } from '@/lib/page'
 import { requireRole } from '@/lib/session'
 import { attemptResult } from '@/modules/exams/attempts'
 import { KIND_NAME } from '@/modules/exams/catalog'
+import { savedCodes } from '@/modules/saved'
 
 export const metadata = { title: 'Result' }
 export default async function Result({ params }: PageProps<'/attempts/[id]/result'>) {
@@ -18,6 +20,7 @@ export default async function Result({ params }: PageProps<'/attempts/[id]/resul
   const r = await or404(attemptResult(user.id, id))
   if (!r) redirect(`/attempts/${id}`)
   const { attempt: a, exam, all, items } = r
+  const saved = await savedCodes(user.id)
   const back = exam.lesson_id ? `/lessons/${exam.lesson_id}` : '/exams'
   const topics = [...Map.groupBy(items, (q) => q.topic ?? q.lesson)].map(([name, list]) => ({ name, right: list.filter((q) => q.correct).length, total: list.length })).toSorted((x, y) => x.right / x.total - y.right / y.total)
   const p = percent(a.score_tenths!, a.max_tenths!)
@@ -41,7 +44,7 @@ export default async function Result({ params }: PageProps<'/attempts/[id]/resul
         <div className="flex flex-wrap items-start gap-3"><StartExam examId={exam.id} label="Start the second attempt" seconds={exam.duration_seconds} /><ActionForm action={declineAction} submit="Show me the answers instead" button="btn btn-line" hidden={{ attempt: all[0].id }} confirm="If you see the answers, you lose the second attempt. Are you sure?" /></div></section>}
       {!r.reveal && r.revealAt && <p className="rounded-md bg-sand px-4 py-3 text-ochre">Answers and explanations appear {dateTime(r.revealAt)}, once every student has finished.</p>}
       <ReviewList items={items.map((q) => ({ key: q.position, state: q.correct ? 'right' : q.blank ? 'blank' : 'wrong', node: <>
-          <p className="flex flex-wrap items-center gap-2 text-sm"><b className="num font-medium">Question {q.position}</b><Tag tone={q.correct ? 'green' : q.blank ? 'gray' : 'red'}>{q.correct ? 'Correct' : q.blank ? 'Blank' : 'Wrong'}</Tag>{q.origin === 'retry' && <Tag tone="amber">From the first attempt</Tag>}<bdi className="text-soft">{q.topic ?? q.lesson}</bdi></p>
+          <p className="flex flex-wrap items-center gap-2 text-sm"><b className="num font-medium">Question {q.position}</b><Tag tone={q.correct ? 'green' : q.blank ? 'gray' : 'red'}>{q.correct ? 'Correct' : q.blank ? 'Blank' : 'Wrong'}</Tag>{q.origin === 'retry' && <Tag tone="amber">From the first attempt</Tag>}<bdi className="text-soft">{q.topic ?? q.lesson}</bdi><span className="ms-auto"><SaveQuestion code={q.code} saved={saved.has(q.code)} /></span></p>
           <Html html={q.html} className="text-lg" />{q.image && <Img k={q.image} alt="Question image" />}
           <ul className="grid gap-2">{q.options.map((o, i) => { const ok = o.right || (o.chosen && q.correct); return <li key={o.id} className={`flex items-center gap-3 rounded-md border px-3 py-2.5 ${ok ? 'border-ok bg-ok-soft' : o.chosen ? 'border-rosso bg-blush' : 'border-line'}`}><span className="text-sm text-soft">{'ABCDE'[i]}</span><Html html={o.html} className="min-w-0 flex-1" />{(o.chosen || o.right) && <span className="shrink-0 text-xs font-medium">{[o.chosen && 'Your answer', o.right && 'Correct answer'].filter(Boolean).join(', ')}</span>}</li> })}</ul>
           {q.explanation && <div className="rounded-md bg-paper p-4"><p className="mb-1 text-sm font-medium">Explanation</p><Html html={q.explanation} /></div>}</> }))} />

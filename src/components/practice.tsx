@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import type { PracticeItem } from '@/modules/exams/practice'
+import { SaveQuestion } from './save-question'
 
 /** كويز بيصحح فورًا. مش بيتسجل ومش بيأثر على الدرجات */
 export function Practice({ items }: { items: PracticeItem[] }) {
@@ -39,14 +40,14 @@ export function Practice({ items }: { items: PracticeItem[] }) {
     {bar}
     <div className="grid gap-6 rounded-lg border border-line bg-surface p-5 sm:p-8">
       <div className="question text-xl leading-relaxed" dangerouslySetInnerHTML={{ __html: q.html }} />
-      {q.image && <img src={`/api/images/${q.image}`} alt="Question image" className="max-h-96 max-w-full justify-self-center rounded-md border border-line" />}
+      {q.image && <img src={`/api/images/${q.image}`} alt="Question image" className="max-h-96 max-w-full justify-self-center rounded-md border border-line bg-white" />}
       <div role="group" aria-label="Options" className="grid gap-3">{q.options.map((o, i) => {
         const good = shown && o.right, bad = pick === o.id && !o.right
         return <button key={o.id} disabled={shown} aria-pressed={pick === o.id} onClick={() => setPicks([...picks, o.id])} className={`flex min-h-14 items-center gap-4 rounded-md border-2 px-4 py-2.5 text-start ${good ? 'border-ok bg-ok-soft' : bad ? 'border-rosso bg-blush' : shown ? 'border-line text-soft' : 'border-line hover:border-azure hover:bg-sky'}`}>
           <span className={`grid size-8 shrink-0 place-items-center rounded-full border text-sm font-medium ${good ? 'border-ok bg-ok text-white' : bad ? 'border-rosso bg-rosso text-white' : 'border-edge text-soft'}`}>{good ? <Check aria-hidden className="size-4" strokeWidth={3} /> : bad ? <X aria-hidden className="size-4" strokeWidth={3} /> : 'ABCDE'[i]}</span><span className="question min-w-0" dangerouslySetInnerHTML={{ __html: o.html }} /></button>
       })}</div>
       <div role="status">{shown && <div className={`grid gap-2 rounded-md p-4 ${ok ? 'bg-ok-soft' : 'bg-blush'}`}><b className={ok ? 'text-ok' : 'text-rosso'}>{ok ? 'Your answer is correct' : 'Your answer is wrong'}</b><div className="question" dangerouslySetInnerHTML={{ __html: q.explanation }} /></div>}</div>
-      <div className="flex items-center justify-between gap-3"><Link className="text-soft" href="/practice">Leave practice</Link>{shown && <button ref={next} className="btn" onClick={() => setAt(at + 1)}>{at < items.length - 1 ? 'Next question' : 'See result'}</button>}</div>
+      <div className="flex items-center justify-between gap-3"><Link className="text-soft" href="/practice">Leave practice</Link><span className="ms-auto"><SaveQuestion key={q.id} code={q.code} saved={q.saved} /></span>{shown && <button ref={next} className="btn" onClick={() => setAt(at + 1)}>{at < items.length - 1 ? 'Next question' : 'See result'}</button>}</div>
     </div>
   </section>
 }

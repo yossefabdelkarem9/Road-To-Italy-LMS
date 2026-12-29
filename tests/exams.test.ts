@@ -136,22 +136,22 @@ test('7c: all correct or given up = no second attempt', async () => {
 test('practice: questions enter only after their answers are revealed, and only for that student', async () => {
   await taught(w)
   const e = await examId(w, 'simple')
-  const all = () => practiceSet(s.id, w.cohort.id, { wrong: false })
+  const all = () => practiceSet(s.id, w.cohort.id, { only: 'all' })
   const a = await solve(s.id, e, 4, 3)
   expect(await all()).toEqual([])
   // المحاولة التانية شغالة: لسه مستخبي
   const busy = await student(w)
   await solve(busy.id, e, 4, 3)
   await A.startAttempt(busy.id, e)
-  expect(await practiceSet(busy.id, w.cohort.id, { wrong: false })).toEqual([])
+  expect(await practiceSet(busy.id, w.cohort.id, { only: 'all' })).toEqual([])
   await A.declineRetry(s.id, a.id)
   expect((await all()).length).toBe(10)
-  const wrong = await practiceSet(s.id, w.cohort.id, { wrong: true, code: w.subject.code })
+  const wrong = await practiceSet(s.id, w.cohort.id, { only: 'wrong', code: w.subject.code })
   const missed = await sql`SELECT question_id FROM attempt_items WHERE attempt_id = ${a.id} AND NOT is_correct`
   expect(wrong.map((q) => q.id).sort()).toEqual(missed.map((r) => r.question_id).sort())
   expect(wrong.every((q) => q.options.filter((o) => o.right).length === 1)).toBe(true)
   expect((await practiceCounts(s.id, w.cohort.id)).find((c) => c.subject_id === w.subject.id)).toMatchObject({ total: 10, wrong: 6 })
-  expect(await practiceSet((await student(w)).id, w.cohort.id, { wrong: false })).toEqual([])
+  expect(await practiceSet((await student(w)).id, w.cohort.id, { only: 'all' })).toEqual([])
   // الشامل: مستخبي لحد ما كل الطلبة يخلصوا، حتى لو ليه محاولة واحدة
   await sql`UPDATE exams SET kind = 'full', max_attempts = 1, lesson_id = NULL, subject_id = NULL, chapter_id = NULL, opens_at = now() - interval '2 hours', closes_at = now() - interval '1 second' WHERE id = ${e}`
   expect(await all()).toEqual([])

@@ -18,13 +18,16 @@ export const practiceCounts = (studentId: number, cohortId: number) => sql<{ sub
   FROM subjects s LEFT JOIN chapters c ON c.subject_id = s.id LEFT JOIN lessons l ON l.chapter_id = c.id LEFT JOIN questions q ON q.lesson_id = l.id
   LEFT JOIN (${revealed(studentId, cohortId)}) r ON r.question_id = q.id GROUP BY s.id ORDER BY s.sort`
 
-export type PracticeItem = { id: number; html: string; image: string | null; topic: string | null; lesson: string; lesson_id: number; explanation: string; options: { id: number; html: string; right: boolean }[] }
-export async function practiceSet(studentId: number, cohortId: number, f: { code?: string; wrong: boolean }): Promise<PracticeItem[]> {
-  const rows = await sql<{ id: number; stem: string; image_key: string | null; explanation: string; topic: string | null; lesson: string; lesson_id: number; option_order: number[]; options: Record<string, { b: string; c: boolean }> }[]>`
-    SELECT q.id, q.stem, q.image_key, q.explanation, tp.name AS topic, l.title AS lesson, l.id AS lesson_id, r.option_order,
+/** المحفوظة اللي إجابتها بانت بس */
+export const savedCount = async (studentId: number, cohortId: number) => (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM (${revealed(studentId, cohortId)}) r JOIN questions q ON q.id = r.question_id JOIN saved_questions v ON v.question_code = q.code AND v.user_id = ${studentId}`)[0].n
+
+export type PracticeItem = { id: number; code: string; saved: boolean; html: string; image: string | null; topic: string | null; lesson: string; lesson_id: number; explanation: string; options: { id: number; html: string; right: boolean }[] }
+export async function practiceSet(studentId: number, cohortId: number, f: { code?: string; only: 'wrong' | 'saved' | 'all' }): Promise<PracticeItem[]> {
+  const rows = await sql<{ id: number; code: string; saved: boolean; stem: string; image_key: string | null; explanation: string; topic: string | null; lesson: string; lesson_id: number; option_order: number[]; options: Record<string, { b: string; c: boolean }> }[]>`
+    SELECT q.id, q.code, EXISTS (SELECT 1 FROM saved_questions v WHERE v.user_id = ${studentId} AND v.question_code = q.code) AS saved, q.stem, q.image_key, q.explanation, tp.name AS topic, l.title AS lesson, l.id AS lesson_id, r.option_order,
       (SELECT json_object_agg(o.id, json_build_object('b', o.body, 'c', o.is_correct)) FROM question_options o WHERE o.question_id = q.id) AS options
     FROM (${revealed(studentId, cohortId)}) r JOIN questions q ON q.id = r.question_id JOIN lessons l ON l.id = q.lesson_id JOIN chapters c ON c.id = l.chapter_id JOIN subjects s ON s.id = c.subject_id LEFT JOIN topics tp ON tp.id = q.topic_id
-    WHERE true ${f.wrong ? sql`AND NOT r.is_correct` : sql``} ${f.code ? sql`AND s.code = ${f.code}` : sql``} ORDER BY random() LIMIT 10`
-  return rows.map((r) => ({ id: r.id, html: renderText(r.stem), image: r.image_key, topic: r.topic, lesson: r.lesson, lesson_id: r.lesson_id, explanation: renderText(r.explanation),
+    WHERE true ${f.only === 'wrong' ? sql`AND NOT r.is_correct` : f.only === 'saved' ? sql`AND EXISTS (SELECT 1 FROM saved_questions v WHERE v.user_id = ${studentId} AND v.question_code = q.code)` : sql``} ${f.code ? sql`AND s.code = ${f.code}` : sql``} ORDER BY random() LIMIT 10`
+  return rows.map((r) => ({ id: r.id, code: r.code, saved: r.saved, html: renderText(r.stem), image: r.image_key, topic: r.topic, lesson: r.lesson, lesson_id: r.lesson_id, explanation: renderText(r.explanation),
     options: r.option_order.map((id) => ({ id, html: renderText(r.options[id].b), right: r.options[id].c })) }))
 }

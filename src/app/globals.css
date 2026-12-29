@@ -26,6 +26,8 @@
   --color-blush: #44212a;
   --color-ochre: #f2c766;
   --color-sand: #3c3018;
+  /* لون الأعمدة في الرسوم، متراجع بأداة التباين على خلفية الكارت */
+  --color-chart: #4f8ff0;
 }
 :root[data-theme='light'] {
   --color-paper: #f4f6f9;
@@ -48,6 +50,7 @@
   --color-blush: #fcebe9;
   --color-ochre: #855900;
   --color-sand: #fdf3da;
+  --color-chart: #1257b8;
 }
 
 @layer base {
@@ -97,6 +100,8 @@
   .acc > summary .chev { @apply ms-auto shrink-0 transition-transform; }
   .acc[open] > summary .chev { transform: rotate(180deg); }
 }
+
+@media print { body { background: #fff; } @page { size: landscape; margin: 10mm; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

@@ -224,6 +224,7 @@ test('device limit: the third is refused, and it works once the team removes one
   await signIn(c, WHO.youssef, PASSWORD)
   await expect(c.getByRole('heading', { name: 'Welcome back, Youssef' })).toBeVisible()
   // خروج ودخول من نفس الجهاز مش بيستهلك جهاز جديد
+  await c.getByLabel('Your menu').click()
   await c.getByRole('button', { name: 'Log out' }).click()
   await expect(c).toHaveURL(/login/)
   await signIn(c, WHO.youssef)

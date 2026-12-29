@@ -1,21 +1,26 @@
-import { Check, ChevronDown } from 'lucide-react'
+import { Award, Check, ChevronDown } from 'lucide-react'
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { certificateAction } from '@/app/actions/student'
+import { ActionForm } from '@/components/action-form'
 import { chaptersText, lessonsText, Teachers } from '@/components/course-parts'
 import { Cover } from '@/components/cover'
 import { ExamRow } from '@/components/exam-row'
 import { StepDots } from '@/components/line'
 import { Accuracy } from '@/components/progress'
+import { Rating, ReviewForm } from '@/components/stars'
 import { Meter, Tag } from '@/components/ui'
 import { courseInfo, FULL_TOTAL } from '@/lib/courses'
 import { day, time } from '@/lib/format'
 import { courseProgress, isDone, STEP_DO } from '@/lib/progress'
 import { openStudent } from '@/lib/student'
 import { courses, coversText } from '@/modules/courses'
+import { myCertificates } from '@/modules/certificates'
 import { lessonStates, steps } from '@/modules/exams/journey'
 import { studentExams } from '@/modules/exams/list'
 import { subjectAccuracy } from '@/modules/reports'
+import { canReview, myReview, ratings } from '@/modules/reviews'
 import { upcoming } from '@/modules/sessions'
 
 export default async function Subject({ params }: PageProps<'/subjects/[code]'>) {
@@ -23,6 +28,7 @@ export default async function Subject({ params }: PageProps<'/subjects/[code]'>)
   const [c] = await courses(cohort.id, decodeURIComponent((await params).code))
   if (!c) notFound()
   const [lessons, sessions, acc, exams] = await Promise.all([lessonStates(user.id, cohort.id, { subjectId: c.id }), upcoming(cohort.id), subjectAccuracy(user.id, cohort.id), studentExams(user.id, cohort.id)])
+  const [cert, mine, may, rate] = await Promise.all([myCertificates(user.id, cohort.id).then((r) => r.find((x) => x.subject_id === c.id)), myReview(user.id, c.id), canReview(user.id, c.id), ratings().then((r) => r.get(c.id))])
   const info = courseInfo(c)
   const p = courseProgress(lessons)
   const byChapter = Map.groupBy(lessons, (l) => l.chapter_id)
@@ -33,7 +39,7 @@ export default async function Subject({ params }: PageProps<'/subjects/[code]'>)
   return (
     <div className="grid gap-8">
       <section className="grid overflow-hidden rounded-lg text-white lg:grid-cols-[1fr_24rem]" style={{ background: info.color }}>
-        <div className="grid justify-items-start gap-5 p-6 sm:p-9"><Link href="/subjects" className="text-white/85">My courses</Link><div className="grid gap-2"><h1 className="!text-4xl">{c.name}</h1><p className="max-w-xl text-white/90">{info.summary}</p></div>
+        <div className="grid justify-items-start gap-5 p-6 sm:p-9"><Link href="/subjects" className="text-white/85">My courses</Link><div className="grid gap-2"><h1 className="!text-4xl">{c.name}</h1><p className="max-w-xl text-white/90">{info.summary}</p><Rating r={rate} /></div>
           <div className="grid w-full max-w-md gap-2"><Meter light value={p.percent} label="Course progress" /><p className="num text-white/90">{p.percent}% complete, {p.lessonsDone} of {lessonsText(lessons.length)}</p></div>
           {p.next && <Link className="btn btn-white" href={`/lessons/${p.next.l.id}`}>Continue: {p.next.l.title}</Link>}</div>
         <Cover section={c.section} className="hidden lg:block" />
@@ -52,9 +58,11 @@ export default async function Subject({ params }: PageProps<'/subjects/[code]'>)
           })}</div>}
         </section>
         <aside className="grid gap-6">
+          <section className="grid gap-3 rounded-lg border border-line bg-surface p-5"><h2 className="flex items-center gap-2"><Award aria-hidden className={`size-6 ${p.percent === 100 ? 'text-ochre' : 'text-soft'}`} strokeWidth={1.75} />Certificate</h2>{cert ? <Link className="btn btn-line" href={`/certificates/${cert.code}`}>Open certificate</Link> : p.percent === 100 ? <><p className="text-soft">You finished every lesson in this course.</p><ActionForm action={certificateAction} submit="Get your certificate" hidden={{ subject: c.id }} /></> : <p className="num text-sm text-soft">Finish every step of all {lessonsText(lessons.length)} to get it. You are at {p.percent}%.</p>}</section>
           {next.length > 0 && <section className="rounded-lg border border-line bg-surface p-5"><h2>Upcoming classes</h2><ol className="mt-2 divide-y divide-line">{next.map((s) => <li key={s.id} className="py-3 last:pb-0"><Link className="font-medium text-ink no-underline hover:text-azure" href={`/sessions/${s.id}`}>{s.lesson}</Link><br /><span className="text-sm text-soft">{s.teacher}</span><br /><span className="text-sm">{s.status === 'live' ? <Tag tone="red">Live now</Tag> : `${day(s.scheduled_start)}, ${time(s.scheduled_start)}`}</span></li>)}</ol></section>}
           <section className="grid gap-4 rounded-lg border border-line bg-surface p-5"><h2>Your level in this course</h2><Accuracy rows={acc.filter((r) => r.subject_id === c.id)} /><Link className="link text-sm" href={`/practice?subject=${c.code}`}>Practise your mistakes</Link></section>
           <section className="grid gap-4 rounded-lg border border-line bg-surface p-5"><h2>Teachers</h2><Teachers list={c.teachers} />{info.imat > 0 && <p className="num border-t border-line pt-4 text-sm text-soft">This course is worth {info.imat} out of {FULL_TOTAL} questions on the IMAT.</p>}</section>
+          {may && <section className="grid gap-4 rounded-lg border border-line bg-surface p-5"><h2>Rate this course</h2><ReviewForm subject={c.id} mine={mine && { ...mine }} /></section>}
         </aside>
       </div>
     </div>

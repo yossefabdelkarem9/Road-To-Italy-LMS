@@ -13,6 +13,7 @@ import * as E from '@/modules/enrollment'
 import * as X from '@/modules/exams/attempts'
 import * as Cat from '@/modules/exams/catalog'
 import * as R from '@/modules/reports'
+import * as V from '@/modules/reviews'
 import * as S from '@/modules/sessions'
 
 type F = ReturnType<typeof read>
@@ -180,3 +181,4 @@ export async function examRuleAction(_: ActionState, form: FormData): A {
   })
 }
 export async function unmuteAction(_: ActionState, form: FormData): A { return staff(form, (f, u) => Chat.unmute(f.id('cohort'), f.id('user'), u.id)) }
+export async function reviewHiddenAction(_: ActionState, form: FormData): A { return staff(form, (f, u) => V.setHidden(f.id('id'), f.on('on'), u.id)) }
