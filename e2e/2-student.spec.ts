@@ -246,8 +246,8 @@ test('exam tools: keyboard, flags and ruled-out options survive a refresh', asyn
   const id = attemptId(page)
   const ord = await order(id)
   await expect(page.getByText('All answers saved')).toBeVisible()
-  await page.keyboard.press('b')
-  await expect(options(page).nth(1)).toHaveAttribute('aria-pressed', 'true')
+  // الصفحة بترسم من السيرفر قبل ما الكيبورد يشتغل بلحظات
+  await expect(async () => { await page.keyboard.press('b'); await expect(options(page).nth(1)).toHaveAttribute('aria-pressed', 'true', { timeout: 500 }) }).toPass()
   await page.getByRole('button', { name: 'Rule out C' }).click()
   await page.keyboard.press('f')
   await page.keyboard.press('ArrowRight')
