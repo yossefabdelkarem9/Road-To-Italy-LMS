@@ -25,10 +25,10 @@ export async function StudentShell({ user, children }: Shell) {
   return (
     <div className="min-h-dvh pb-24 md:pb-12">
       <header className="top-0 z-20 border-b border-line bg-surface md:sticky">
-        <div className="wrap flex h-16 items-center gap-6 lg:gap-8">
+        <div className="wrap flex h-16 items-center gap-2 md:gap-6 lg:gap-8">
           <Brand href="/learn" />
           <StudentNav items={MAIN} />
-          <div className="ms-auto flex items-center sm:gap-1"><Search pages={[...MAIN, ...MENU.flat(), { href: '/notifications', label: 'Notifications' }].map(({ href, label }) => ({ href, label }))} /><span className="max-lg:hidden"><ThemeToggle /></span><HelpButton {...await helpFor(user)} /><Bell user={user} />
+          <div className="ms-auto flex items-center max-sm:[&_.icon-btn]:size-9 sm:gap-1"><Search pages={[...MAIN, ...MENU.flat(), { href: '/notifications', label: 'Notifications' }].map(({ href, label }) => ({ href, label }))} /><span className="max-lg:hidden"><ThemeToggle /></span><HelpButton {...await helpFor(user)} /><Bell user={user} />
             <UserMenu name={user.full_name} email={user.email} items={MENU} /></div>
         </div>
       </header>

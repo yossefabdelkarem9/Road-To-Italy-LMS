@@ -43,7 +43,7 @@ export function LineChart({ data, label, head, target }: { data: { short: string
       <div className="num flex h-44 flex-col justify-between text-end text-xs text-soft [&>*]:-my-2">{[100, 50, 0].map((v) => <span key={v}>{v}%</span>)}</div>
       <div className="relative me-3 h-44" onPointerLeave={() => setOn(null)}>
         <div aria-hidden className="absolute inset-0 flex flex-col justify-between">{[0, 1, 2].map((v) => <span key={v} className="h-px bg-line" />)}</div>
-        {target !== undefined && <div aria-hidden className="absolute inset-x-0 border-t border-dashed border-edge" style={{ top: `${y(target)}%` }}><span className="num absolute bottom-0.5 end-0 text-xs text-soft">Target {target}%</span></div>}
+        {target !== undefined && <div aria-hidden className="absolute inset-x-0 border-t border-dashed border-soft" style={{ top: `${y(target)}%` }}></div>}
         <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible"><polyline points={data.map((d, i) => `${x(i)},${y(d.value)}`).join(' ')} fill="none" stroke="var(--color-chart)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>
         {h && <span aria-hidden className="absolute inset-y-0 w-px bg-edge" style={{ insetInlineStart: `${x(on!)}%` }} />}
         {data.map((d, i) => <span key={d.full} aria-hidden className={`absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart ring-2 ring-surface ${on === i ? 'scale-125' : ''}`} style={{ left: `${x(i)}%`, top: `${y(d.value)}%` }} />)}
@@ -52,6 +52,7 @@ export function LineChart({ data, label, head, target }: { data: { short: string
       </div>
       <span /><div className="num relative me-3 mt-2 h-4 text-xs text-soft">{data.map((d, i) => i % every === 0 && <span key={d.full} className={`absolute whitespace-nowrap ${i === 0 && data.length > 1 ? '' : i === data.length - 1 && i ? '-translate-x-full' : '-translate-x-1/2'}`} style={{ left: `${x(i)}%` }}>{d.short}</span>)}</div>
     </div>
+    {target !== undefined && <p className="num flex items-center gap-2 text-sm text-soft"><span aria-hidden className="w-6 border-t border-dashed border-soft" />Target {target}%</p>}
     <details className="text-sm"><summary className="w-fit text-soft hover:text-ink">Show as a table</summary><div className="mt-2 max-h-64 overflow-auto"><table className="tbl"><thead><tr><th>Week</th><th>{head}</th></tr></thead><tbody>{data.map((d) => <tr key={d.full}><td>{d.full}</td><td className="num">{d.value}%</td></tr>)}</tbody></table></div></details>
   </div>
 }

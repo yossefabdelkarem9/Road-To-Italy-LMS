@@ -80,7 +80,7 @@ export const HELP: Article[] = [
     'During the first days of your subscription you can switch the teacher of each course once, from [My account, Teachers](/account?tab=teachers). The page shows the last day.',
     'After that, ask the team. Your scores and progress stay as they are, and new questions go to the new teacher.'] },
   { slug: 'contact-the-team', title: 'Contacting the team', summary: 'How support requests work.', group: 'Account and payments', roles: ST, paths: ['/support'], body: [
-    { steps: ['Open [Support](/support) and press “New request”.', 'Choose what it is about, and describe what happened. A screenshot helps.', 'You get a notification when the team replies, and you can answer in the same request.'] },
+    { steps: ['Open [Support](/support) and fill in “New request”.', 'Choose what it is about, and describe what happened. A screenshot helps.', 'You get a notification when the team replies, and you can answer in the same request.'] },
     'Close a request when it is solved. Writing in a closed request opens it again.'] },
   // ===== المدرس =====
   { slug: 'teacher-classes', title: 'Teaching a live class', summary: 'Before, during and after the class.', group: 'Teaching', roles: T, paths: ['/teacher', '/teacher/sessions', '/teacher/calendar'], body: [

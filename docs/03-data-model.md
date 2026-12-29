@@ -82,6 +82,8 @@ erDiagram
 
 في [0005_platform.sql](../migrations/0005_platform.sql): `chat_messages` و`chat_likes` و`chat_mutes` للشات، و`notes`، و`saved_questions`، و`reviews`، و`certificates`، و`announcements`. الامتحان التراكمي = `chapters.checkpoint`، ونوعه في `exams.kind` اسمه `checkpoint`. أيام المذاكرة مش متخزنة: بتتحسب من نشاط الطالب نفسه.
 
+وفي [0006_support.sql](../migrations/0006_support.sql): `tickets` و`ticket_messages` للدعم، و`tasks` لمهام الطالب، و`contact` صف واحد لبيانات التواصل، و`users.guide_hidden_at`. حالة المتابعة والدرجة المتوقعة مش متخزنين: بيتحسبوا كل مرة.
+
 ## قواعد الكود مسؤول عنها
 
 القاعدة مش بتفرض دول، ولازم اختبار لكل واحدة:
