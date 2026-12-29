@@ -3,7 +3,7 @@ import { ThemeToggle } from '@/components/theme'
 import { Brand } from '@/components/ui'
 import { getUser, HOME } from '@/lib/session'
 
-const LINKS = [['/#courses', 'Courses'], ['/#how', 'How it works'], ['/#imat', 'The IMAT exam'], ['/#join', 'Pricing']]
+const LINKS = [['/#courses', 'Courses'], ['/#how', 'How it works'], ['/#imat', 'The IMAT exam'], ['/#join', 'Joining']]
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const user = await getUser()
   return (

@@ -8,7 +8,7 @@ import { Cover } from '@/components/cover'
 import { Icon, type IconName } from '@/components/icon'
 import { Rating, Stars } from '@/components/stars'
 import { courseInfo, FULL_TOTAL } from '@/lib/courses'
-import { date, egp } from '@/lib/format'
+import { date } from '@/lib/format'
 import { getUser } from '@/lib/session'
 import { courses, lessonCount } from '@/modules/courses'
 import { currentCohort } from '@/modules/enrollment'
@@ -40,7 +40,7 @@ export default async function CoursePage({ params }: PageProps<'/courses/[code]'
       <aside className="overflow-hidden rounded-lg border border-line bg-surface lg:sticky lg:top-20 lg:order-last lg:-mt-52">
         <Cover section={c.section} className="hidden aspect-video lg:block" />
         <div className="grid gap-5 p-5 sm:p-6">
-          <div><p className="font-display text-xl font-semibold">Included in the IMAT subscription</p>{cohort.price_piastres && <p className="text-soft">{egp(cohort.price_piastres)} for all courses, in two payments</p>}</div>
+          <div><p className="font-display text-xl font-semibold">Included in the IMAT subscription</p><p className="text-soft">One subscription covers all courses. Ask the team for the price.</p></div>
           {user?.role === 'student' ? <Link className="btn btn-lg" href={`/subjects/${c.code}`}>Go to the course</Link> : !user && <Link className="btn btn-lg" href="/register">Create an account</Link>}
           <ul className="grid gap-3">{facts.map(([i, t]) => <li key={t} className="num flex items-center gap-3"><Icon name={i} className="size-5 text-soft" />{t}</li>)}</ul>
         </div>

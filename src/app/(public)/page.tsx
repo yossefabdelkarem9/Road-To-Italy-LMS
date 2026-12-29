@@ -5,10 +5,10 @@ import { CourseCard } from '@/components/course-parts'
 import { Icon, type IconName } from '@/components/icon'
 import { TryQuestion } from '@/components/try-question'
 import { courseInfo, FULL_TOTAL } from '@/lib/courses'
-import { date, egp } from '@/lib/format'
+import { date } from '@/lib/format'
 import { getUser, HOME } from '@/lib/session'
 import { courses, lessonCount } from '@/modules/courses'
-import { currentCohort, splitPrice } from '@/modules/enrollment'
+import { currentCohort } from '@/modules/enrollment'
 import { FULL_SECTIONS } from '@/modules/exams/catalog'
 import { ratings } from '@/modules/reviews'
 
@@ -22,7 +22,7 @@ const STEPS: [IconName, string, string][] = [
 const FAQ = [
   ['What if I miss a live class?', 'The recording appears on the class page, and you can go back to it any time until exam day.'],
   ['How do I choose a teacher?', 'When you sign up you choose a main teacher for each course. They answer your questions and follow your progress, and the other teachers’ classes stay open to you.'],
-  ['How do I pay?', 'By bank transfer or InstaPay, in two payments. The team activates your account as soon as the first one arrives.'],
+  ['How do I pay?', 'Ask the team for the price, then pay by bank transfer or InstaPay, in two payments. The team activates your account as soon as the first one arrives.'],
   ['Can I use both my phone and my computer?', 'Yes. Your account works on two devices, and the platform is built for phones as much as computers.'],
   ['How do parents follow progress?', 'They get a weekly WhatsApp report with attendance and scores.'],
 ]
@@ -69,7 +69,7 @@ export default async function Landing() {
       <div className="wrap grid items-start gap-10 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
         <div className="grid gap-6 rounded-lg bg-navy p-6 text-white sm:p-8">
           <h2 className="!text-2xl">One subscription for every course</h2>
-          {cohort?.price_piastres ? <p><span className="num font-display text-4xl font-semibold">{egp(cohort.price_piastres)}</span><br /><span className="text-white/85">In two payments, the first {egp(splitPrice(cohort.price_piastres)[0])}</span></p> : <p className="text-white/85">Ask the team for the price of the current intake.</p>}
+          <p className="text-white/85">Ask the team for the price of the current intake.</p>
           <ul className="grid gap-3">{['Every class live and recorded until exam day', 'Exams after every lesson, chapter and course', 'Full mocks in the real IMAT format', 'A main teacher in each course who answers your questions', 'A weekly report for your parents'].map((x) => <li key={x} className="flex gap-3"><Tick />{x}</li>)}</ul>
           <Link className="btn btn-white btn-lg" href="/register">Create an account</Link>
         </div>

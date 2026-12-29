@@ -52,6 +52,13 @@ test('logged out: everything returns to the login page', async ({ page }) => {
   await page.goto('/login'); await shot(page, 'login-desktop')
 })
 
+test('visitor: the price is not shown, or sent to the browser', async ({ page }) => {
+  for (const p of ['/', '/courses/BIO', '/register', '/login']) {
+    await page.goto(p)
+    expect(await page.content()).not.toMatch(/EGP|12,000|1200000|price_piastres/)
+  }
+})
+
 test('visitor: home with courses, each course page, and an interactive question', async ({ page }) => {
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(e.message))
